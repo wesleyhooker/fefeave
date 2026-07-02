@@ -9,7 +9,6 @@ import {
   WORKFLOW_VENDOR_VIEW_FULL_LEDGER,
 } from "@/app/(admin)/admin/_lib/adminWorkflowCopy";
 import { mapStatementSettlementLinesToLedgerLineItems } from "@/app/(admin)/admin/_lib/settlementUi";
-import type { WorkspaceLedgerLineItem } from "@/app/(admin)/admin/_components/WorkspaceTableRow";
 import {
   workspaceActionIconSm,
   workspaceActionSecondarySm,
@@ -116,7 +115,9 @@ export function VendorDetailLedgerCard({
                 row.ledgerEntryKind === "SHOW_OBLIGATION" &&
                 row.calculationMethod === "ITEMIZED" &&
                 (row.lines?.length ?? 0) > 0;
-              const lineItems: WorkspaceLedgerLineItem[] | null =
+              const lineItems: ReturnType<
+                typeof mapStatementSettlementLinesToLedgerLineItems
+              > | null =
                 isItemized && row.lines
                   ? mapStatementSettlementLinesToLedgerLineItems(row.lines)
                   : null;
