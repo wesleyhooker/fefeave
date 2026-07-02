@@ -23,7 +23,10 @@ export type WorkspaceSectionCardProps = {
   /** Optional wrapper around children (flash rings, scroll anchors). */
   contentRef?: Ref<HTMLDivElement>;
   contentClassName?: string;
-} & Omit<ComponentPropsWithoutRef<"section">, "children" | "className">;
+} & Omit<
+  ComponentPropsWithoutRef<"section">,
+  "children" | "className" | "title"
+>;
 
 /**
  * Primary content section on entity detail pages — shared header rhythm.

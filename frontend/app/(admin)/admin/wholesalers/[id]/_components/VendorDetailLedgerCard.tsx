@@ -8,10 +8,8 @@ import {
   WORKFLOW_VENDOR_LEDGER_SUBTITLE,
   WORKFLOW_VENDOR_VIEW_FULL_LEDGER,
 } from "@/app/(admin)/admin/_lib/adminWorkflowCopy";
-import {
-  mapStatementSettlementLinesToLedgerLineItems,
-  type WorkspaceLedgerLineItem,
-} from "@/app/(admin)/admin/_lib/settlementUi";
+import { mapStatementSettlementLinesToLedgerLineItems } from "@/app/(admin)/admin/_lib/settlementUi";
+import type { WorkspaceLedgerLineItem } from "@/app/(admin)/admin/_components/WorkspaceTableRow";
 import {
   workspaceActionIconSm,
   workspaceActionSecondarySm,

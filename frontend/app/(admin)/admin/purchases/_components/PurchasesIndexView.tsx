@@ -27,6 +27,7 @@ import {
   filterPurchaseActivityItems,
   purchasesHistoryHrefForTab,
   type PurchaseActivityItem,
+  type PurchasesDateRangeDays,
   type PurchasesHeroSummary,
 } from "../_lib/purchaseActivityModel";
 import {

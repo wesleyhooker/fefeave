@@ -11,15 +11,15 @@ import {
   isNextDevPid,
   killPids,
   readCmdline,
-} from './dev-port-procs.mjs';
+} from "./dev-port-procs.mjs";
 
-const ports = (process.env.KILL_DEV_PORTS ?? '3000,3001')
-  .split(',')
+const ports = (process.env.KILL_DEV_PORTS ?? "3000,3001")
+  .split(",")
   .map((value) => Number(value.trim()))
   .filter((port) => Number.isFinite(port) && port > 0);
 
 if (ports.length === 0) {
-  console.error('kill-dev-listeners: no valid ports in KILL_DEV_PORTS');
+  console.error("kill-dev-listeners: no valid ports in KILL_DEV_PORTS");
   process.exit(1);
 }
 
@@ -35,7 +35,7 @@ const killed = killPids(uniquePids);
 
 for (const target of targets) {
   if (killed.includes(target.pid)) {
-    const kind = target.next ? 'next' : 'other';
+    const kind = target.next ? "next" : "other";
     console.log(`Stopped pid ${target.pid} on :${target.port} (${kind})`);
   }
 }

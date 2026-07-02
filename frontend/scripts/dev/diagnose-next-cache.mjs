@@ -6,29 +6,29 @@
  *   node scripts/dev/diagnose-next-cache.mjs
  *   DEBUG_RUN_ID=post-fix node scripts/dev/diagnose-next-cache.mjs
  */
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'url';
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "url";
 
 const THIS_DIR = path.dirname(fileURLToPath(import.meta.url));
-const FRONTEND_ROOT = path.resolve(THIS_DIR, '..', '..');
-const NEXT_DIR = path.join(FRONTEND_ROOT, '.next');
+const FRONTEND_ROOT = path.resolve(THIS_DIR, "..", "..");
+const NEXT_DIR = path.join(FRONTEND_ROOT, ".next");
 const CLIENT_CACHE = path.join(
   NEXT_DIR,
-  'cache',
-  'webpack',
-  'client-development',
+  "cache",
+  "webpack",
+  "client-development",
 );
 const SERVER_CACHE = path.join(
   NEXT_DIR,
-  'cache',
-  'webpack',
-  'server-development',
+  "cache",
+  "webpack",
+  "server-development",
 );
 
 function logReport(entry) {
   const payload = {
-    runId: process.env.DEBUG_RUN_ID ?? 'diagnose',
+    runId: process.env.DEBUG_RUN_ID ?? "diagnose",
     timestamp: Date.now(),
     ...entry,
   };
@@ -37,7 +37,7 @@ function logReport(entry) {
 
 function countPacks(dir) {
   if (!fs.existsSync(dir)) return { exists: false, count: 0, sample: [] };
-  const names = fs.readdirSync(dir).filter((n) => n.endsWith('.pack.gz'));
+  const names = fs.readdirSync(dir).filter((n) => n.endsWith(".pack.gz"));
   return { exists: true, count: names.length, sample: names.slice(0, 3) };
 }
 
@@ -48,15 +48,15 @@ let routesManifest = false;
 let pagesManifestApp = false;
 let buildId = null;
 try {
-  routesManifest = fs.existsSync(path.join(NEXT_DIR, 'routes-manifest.json'));
-  const pm = path.join(NEXT_DIR, 'server', 'pages-manifest.json');
+  routesManifest = fs.existsSync(path.join(NEXT_DIR, "routes-manifest.json"));
+  const pm = path.join(NEXT_DIR, "server", "pages-manifest.json");
   if (fs.existsSync(pm)) {
-    const parsed = JSON.parse(fs.readFileSync(pm, 'utf8'));
-    pagesManifestApp = typeof parsed['/_app'] === 'string';
+    const parsed = JSON.parse(fs.readFileSync(pm, "utf8"));
+    pagesManifestApp = typeof parsed["/_app"] === "string";
   }
-  const bid = path.join(NEXT_DIR, 'BUILD_ID');
+  const bid = path.join(NEXT_DIR, "BUILD_ID");
   if (fs.existsSync(bid)) {
-    buildId = fs.readFileSync(bid, 'utf8').trim();
+    buildId = fs.readFileSync(bid, "utf8").trim();
   }
 } catch {
   /* ignore */
@@ -64,10 +64,10 @@ try {
 
 let port3001 = false;
 try {
-  const { execSync } = await import('node:child_process');
+  const { execSync } = await import("node:child_process");
   const ssOut = execSync(
-    'ss -tlnH sport = :3001 2>/dev/null || lsof -t -iTCP:3001 -sTCP:LISTEN 2>/dev/null || true',
-    { encoding: 'utf8' },
+    "ss -tlnH sport = :3001 2>/dev/null || lsof -t -iTCP:3001 -sTCP:LISTEN 2>/dev/null || true",
+    { encoding: "utf8" },
   ).trim();
   port3001 = Boolean(ssOut);
 } catch {
@@ -80,8 +80,8 @@ const healthy =
   (clientPacks.count > 0 || serverPacks.count > 0);
 
 logReport({
-  location: 'diagnose-next-cache.mjs:summary',
-  message: 'next dev cache health',
+  location: "diagnose-next-cache.mjs:summary",
+  message: "next dev cache health",
   data: {
     healthy,
     nextExists: fs.existsSync(NEXT_DIR),
@@ -94,7 +94,7 @@ logReport({
     port3001,
     hint: healthy
       ? null
-      : 'Run make dev-reset-frontend (or make dev-down && rm -rf frontend/.next && make dev)',
+      : "Run make dev-reset-frontend (or make dev-down && rm -rf frontend/.next && make dev)",
   },
 });
 

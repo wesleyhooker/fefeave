@@ -26,11 +26,11 @@ const OUT_DIR = path.join(
 const SCENARIOS = process.env.SCENARIO_FILTER
   ? process.env.SCENARIO_FILTER.trim().split(/\s+/)
   : [
-  "shows-empty-week",
-  "shows-typical-week",
-  "shows-needs-close-out",
-  "shows-busy-week",
-];
+      "shows-empty-week",
+      "shows-typical-week",
+      "shows-needs-close-out",
+      "shows-busy-week",
+    ];
 const ROUTE = normalizeRoutePath("/admin/shows");
 
 function canUseBootstrap() {
@@ -42,8 +42,12 @@ function canUseBootstrap() {
 
 async function gotoAndSettle(page, url) {
   await page.goto(url, { waitUntil: "domcontentloaded", timeout: 60_000 });
-  await page.waitForLoadState("networkidle", { timeout: 60_000 }).catch(() => {});
-  await page.waitForSelector("#shows-current-period-heading", { timeout: 30_000 });
+  await page
+    .waitForLoadState("networkidle", { timeout: 60_000 })
+    .catch(() => {});
+  await page.waitForSelector("#shows-current-period-heading", {
+    timeout: 30_000,
+  });
   await page.waitForTimeout(500);
 }
 
@@ -62,15 +66,18 @@ async function bootstrapAuth(page, baseUrl) {
 }
 
 function runScenario(scenarioId) {
-  execSync(`make -C "${path.resolve(FRONTEND_PACKAGE_ROOT, "..")}" dev-scenario SCENARIO=${scenarioId}`, {
-    stdio: "pipe",
-    env: {
-      ...process.env,
-      DATABASE_URL:
-        process.env.DATABASE_URL ||
-        "postgres://fefeave:fefeave@localhost:5432/fefeave",
+  execSync(
+    `make -C "${path.resolve(FRONTEND_PACKAGE_ROOT, "..")}" dev-scenario SCENARIO=${scenarioId}`,
+    {
+      stdio: "pipe",
+      env: {
+        ...process.env,
+        DATABASE_URL:
+          process.env.DATABASE_URL ||
+          "postgres://fefeave:fefeave@localhost:5432/fefeave",
+      },
     },
-  });
+  );
 }
 
 async function captureViewport(browser, baseUrl, scenarioId, label, viewport) {

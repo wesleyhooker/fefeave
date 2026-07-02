@@ -8,4 +8,4 @@ export const PURCHASES_INDEX_HERO_ILLUSTRATION_INTRINSIC = {
 } as const;
 
 export const PURCHASES_INDEX_EMPTY_ILLUSTRATION_SRC =
-  '/images/purchases/purchases-hero.png';
+  '/images/purchases/hero_purchases.png';

@@ -54,8 +54,8 @@ async function assertBellDropdown(page, label) {
     );
   }
 
-  const zIndex = await menu.evaluate((el) =>
-    window.getComputedStyle(el).zIndex,
+  const zIndex = await menu.evaluate(
+    (el) => window.getComputedStyle(el).zIndex,
   );
   if (Number(zIndex) < 90) {
     throw new Error(
@@ -109,8 +109,8 @@ async function assertBellAboveBusinessHealthPanelScrim(page, label) {
     throw new Error(`${label}: could not measure dropdown bounds`);
   }
 
-  const zIndex = await menu.evaluate((el) =>
-    window.getComputedStyle(el).zIndex,
+  const zIndex = await menu.evaluate(
+    (el) => window.getComputedStyle(el).zIndex,
   );
   if (Number(zIndex) < 90) {
     throw new Error(
