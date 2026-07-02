@@ -8,8 +8,9 @@ Related docs: [prod-release.md](prod-release.md), [neon-phase1.md](neon-phase1.m
 
 ## Pre-deploy (code merged to `main`)
 
-- [ ] **Backend CI green** — lint, unit tests, `npm run build`, critical integration suites (obligations, payment corrections, cash parity).
-- [ ] **Frontend CI green** — lint, tests, build.
+- [ ] **Backend CI green** — lint, unit tests, `npm run build`, critical integration suites (obligations, payment corrections, cash parity). Re-run manually from GitHub Actions (**Backend CI** → **Run workflow**) if path filters did not trigger on the latest commit.
+- [ ] **Frontend CI green** — lint, tests, build, audit (build runs before audit so type errors are not masked).
+- [ ] **Branch protection on `main`** (GitHub repo settings — not managed in this repo): require **Frontend CI** and **Backend CI** before merge. Prod deploy workflows (**Frontend Deploy (prod)**, **Backend Deploy (prod)**) remain manual `workflow_dispatch` only. After v1 launch, avoid direct unchecked pushes to `main`.
 - [ ] **Review migration diff** — if `backend/migrations/` changed, plan `migrate:up` against Neon **before** or **immediately after** backend deploy (never deploy code that expects schema the DB lacks).
 - [ ] **Pre-launch data policy** — see [pre-launch-data-policy.md](pre-launch-data-policy.md). For dev/mock DBs, prefer reset over drift repair.
 - [ ] **Payment drift (real prod only)** — skip for fresh or reset environments:

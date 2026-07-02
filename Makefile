@@ -23,7 +23,7 @@ DEV_POLL_ENV := WATCHPACK_POLLING=true CHOKIDAR_USEPOLLING=true WATCHPACK_POLLIN
 
 .PHONY: help format format-check lint test build check doctor
 .PHONY: backend-lint backend-test backend-build backend-check
-.PHONY: frontend-lint frontend-build frontend-check
+.PHONY: frontend-lint frontend-test frontend-build frontend-check
 .PHONY: dev dev-up dev-down dev-status dev-api dev-api-cognito dev-ui dev-tmux dev-tmux-cognito dev-cognito dev-reset-frontend
 .PHONY: dev-db-up dev-db-down dev-db-reset dev-migrate dev-seed dev-seed-verify dev-reset dev-backfill-financial-events check-cognito-env
 .PHONY: dev-scenario dev-scenario-list dev-scenario-reset
@@ -36,7 +36,7 @@ help:
 	@echo "FefeAve — day-to-day workflow"
 	@echo ""
 	@echo "  Pre-push (run before pushing):"
-	@echo "    make check              Format check, lint, tests, frontend build (mirrors CI)"
+	@echo "    make check              Format check, lint, frontend+backend tests, builds (mirrors CI)"
 	@echo ""
 	@echo "  Repo hygiene:"
 	@echo "    make format             Apply Prettier formatting across repo"
@@ -54,8 +54,9 @@ help:
 	@echo ""
 	@echo "  Frontend-only:"
 	@echo "    make frontend-lint      Lint frontend (Next.js ESLint)"
+	@echo "    make frontend-test      Run frontend unit tests"
 	@echo "    make frontend-build     Build frontend"
-	@echo "    make frontend-check     frontend-lint + frontend-build"
+	@echo "    make frontend-check     frontend-lint + frontend-test + frontend-build"
 	@echo ""
 	@echo "  Local dev (inner loop):"
 	@echo "    make dev                DB up, migrate, backend + frontend in tmux (dev_bypass auth)"
@@ -117,10 +118,14 @@ check: format-check
 	@echo "[repo] Project-head tooling"
 	@npm run test:project-head
 	@$(MAKE) lint
-	@echo "[repo] Backend tests"
-	@npm --prefix backend run test --if-present
+	@echo "[repo] Frontend tests"
+	@npm --prefix frontend run test
 	@echo "[repo] Frontend build"
 	@npm --prefix frontend run build
+	@echo "[repo] Backend build"
+	@npm --prefix backend run build
+	@echo "[repo] Backend tests"
+	@npm --prefix backend run test --if-present
 	@echo "All checks passed."
 
 doctor:
@@ -155,11 +160,15 @@ frontend-lint:
 	@echo "[frontend] Lint"
 	@npm --prefix frontend run lint
 
+frontend-test:
+	@echo "[frontend] Test"
+	@npm --prefix frontend run test
+
 frontend-build:
 	@echo "[frontend] Build"
 	@npm --prefix frontend run build
 
-frontend-check: frontend-lint frontend-build
+frontend-check: frontend-lint frontend-test frontend-build
 	@echo "[frontend] Check done."
 
 # ------------------------------------------------------------------------------
