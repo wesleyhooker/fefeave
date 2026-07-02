@@ -3,6 +3,10 @@
 import type { ComponentProps, ReactNode } from "react";
 import type { WorkspaceContainerTier } from "../_lib/workspacePageContentWidth";
 import {
+  workspaceHostPageMainScrim,
+  workspaceHostPageWorkSurfaceHost,
+} from "../_lib/workspacePageRegions";
+import {
   AdminPageContainer,
   AdminPageIntroSection,
 } from "./AdminPageContainer";
@@ -11,6 +15,7 @@ import {
   WorkspacePageHeader,
   type WorkspacePageHeaderProps,
 } from "./workspace/WorkspacePageHeader";
+import { useWorkspaceRightPanelHost } from "./WorkspaceRightPanelHostContext";
 
 /** Page intro with Dashboard-aligned defaults (no wave, no left accent rail). */
 export function AdminWorkspacePageIntro(
@@ -61,10 +66,20 @@ export function AdminWorkspacePageLayout({
   contentStackClassName,
   introVariant = "default",
 }: AdminWorkspacePageLayoutProps) {
+  const rightPanelHost = useWorkspaceRightPanelHost();
   const introNode = pageHeader ? (
     <WorkspacePageHeader {...pageHeader} />
   ) : (
     intro
+  );
+
+  const workSurface = (
+    <AdminPageContainer
+      containerTier={containerTier}
+      contentStackClassName={contentStackClassName}
+    >
+      {children}
+    </AdminPageContainer>
   );
 
   return (
@@ -75,12 +90,21 @@ export function AdminWorkspacePageLayout({
       >
         {introNode}
       </AdminPageIntroSection>
-      <AdminPageContainer
-        containerTier={containerTier}
-        contentStackClassName={contentStackClassName}
-      >
-        {children}
-      </AdminPageContainer>
+      {rightPanelHost ? (
+        <div className={workspaceHostPageWorkSurfaceHost}>
+          {workSurface}
+          {rightPanelHost.open ? (
+            <button
+              type="button"
+              className={`${workspaceHostPageMainScrim} z-10 border-0 p-0`}
+              aria-label="Close panel"
+              onClick={rightPanelHost.onClose}
+            />
+          ) : null}
+        </div>
+      ) : (
+        workSurface
+      )}
     </>
   );
 }

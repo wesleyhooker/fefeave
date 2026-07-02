@@ -14,6 +14,15 @@ export function strategyDisplayLabel(
   return STRATEGY_OPTIONS.find((o) => o.type === type)?.label ?? String(type);
 }
 
+export function strategyDescription(
+  type: StrategyType | string | undefined,
+): string | undefined {
+  if (!type) {
+    return STRATEGY_OPTIONS.find((o) => o.type === 'BALANCED')?.description;
+  }
+  return STRATEGY_OPTIONS.find((o) => o.type === type)?.description;
+}
+
 export function useOwnerFinancialStrategy() {
   const [strategyType, setStrategyType] = useState<StrategyType | undefined>();
   const [loading, setLoading] = useState(true);

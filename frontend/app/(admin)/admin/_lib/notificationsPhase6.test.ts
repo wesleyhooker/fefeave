@@ -43,5 +43,9 @@ describe('notifications phase 6 merge readiness', () => {
     assert.match(script, /workspace-notifications-menu/);
     assert.match(script, /Recent updates/);
     assert.match(script, /overflows viewport/);
+    assert.match(script, /business-health/);
+    assert.match(script, /elementFromPoint/);
+    assert.match(script, /await bell\.click\(\)/);
+    assert.doesNotMatch(script, /click\(\{ force: true \}\)/);
   });
 });

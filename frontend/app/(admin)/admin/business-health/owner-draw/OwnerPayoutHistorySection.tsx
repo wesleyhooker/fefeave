@@ -103,7 +103,7 @@ export function OwnerPayoutHistorySection({
   };
 
   return (
-    <WorkspaceCard id="owner-payout-history">
+    <WorkspaceCard id="owner-payout-history" className="scroll-mt-24">
       <WorkspaceCardHeader
         toolbar
         title={WORKFLOW_OWNER_HISTORY_HEADING}

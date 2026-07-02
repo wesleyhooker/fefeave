@@ -3,6 +3,13 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  CircleStackIcon,
+  InformationCircleIcon,
+  AdjustmentsHorizontalIcon,
+  ShoppingBagIcon,
+  UserIcon,
+} from "@heroicons/react/24/outline";
 import { formatCurrency } from "@/lib/format";
 import {
   WorkspaceCard,
@@ -19,42 +26,49 @@ import {
 } from "@/app/(admin)/admin/_lib/adminSidebarNav";
 import {
   WORKFLOW_BH_COL_ACTION,
+  WORKFLOW_BH_COL_PLAN_ITEM,
   WORKFLOW_BH_COL_RECORDED,
   WORKFLOW_BH_COL_REMAINING,
-  WORKFLOW_BH_COL_STATUS,
   WORKFLOW_BH_COL_TARGET,
   WORKFLOW_BH_THIS_PERIOD_PLAN_HEADING,
-  WORKFLOW_BH_EXECUTION_TRACKING_INTRO,
+  WORKFLOW_BH_PERIOD_PLAN_NO_TARGETS_NOTE,
   WORKFLOW_BH_EXECUTION_UNAVAILABLE,
-  WORKFLOW_BH_RECORD_REINVESTMENT,
-  WORKFLOW_BH_RECORD_TAX_SET_ASIDE,
+  WORKFLOW_BH_SET_ASIDE_ENTRIES_EMPTY,
+  WORKFLOW_BH_HERO_ADJUST_PLAN,
+  WORKFLOW_BH_RECORD_PLAN_ITEM,
   WORKFLOW_BH_ROW_OWNER_PAYOUT,
+  WORKFLOW_BH_ROW_OWNER_PAYOUT_SUBTITLE,
   WORKFLOW_BH_ROW_REINVESTMENT,
+  WORKFLOW_BH_ROW_REINVESTMENT_SUBTITLE,
   WORKFLOW_BH_ROW_TAX_SET_ASIDE,
+  WORKFLOW_BH_ROW_TAX_SET_ASIDE_SUBTITLE,
   WORKFLOW_BH_SET_ASIDE_ENTRIES_VOID_HINT,
   WORKFLOW_BH_VIEW_LEDGER_ROW,
-  WORKFLOW_BH_VIEW_PAYOUT_HISTORY,
   WORKFLOW_BH_VIEW_SET_ASIDE_ENTRIES,
   WORKFLOW_BH_VOID_OWNER_PAYOUT_CONFIRM,
   WORKFLOW_BH_VOID_OWNER_PAYOUT_DIALOG_DESC,
   WORKFLOW_BH_VOID_OWNER_PAYOUT_DIALOG_TITLE,
   WORKFLOW_BH_VOID_OWNER_PAYOUT_LABEL,
-  WORKFLOW_OWNER_RECORD_PAYOUT_LABEL,
   WORKFLOW_OWNER_USING_STRATEGY_PREFIX,
   WORKFLOW_OWNER_USING_STRATEGY_SUFFIX,
 } from "@/app/(admin)/admin/_lib/adminWorkflowCopy";
 import { strategyDisplayLabel } from "@/app/(admin)/admin/business-health/owner-draw/useOwnerFinancialStrategy";
 import { ownerPayoutLedgerHref } from "@/app/(admin)/admin/business-health/owner-draw/ownerLedgerLinks";
+import { BusinessHealthExecutionSectionSkeleton } from "@/app/(admin)/admin/_components/AdminPageSkeletons";
 import { PeriodPlanWaterfall } from "./PeriodPlanWaterfall";
+import { WORKSPACE_ICON_WELL_SHELL } from "@/app/(admin)/admin/_lib/workspaceDesignTokens";
 import {
-  workspaceActionSecondarySm,
+  workspaceActionIconMd,
+  workspaceActionSecondaryMd,
   workspaceMoneyTabular,
+  workspaceShowsTableStatusDotClosed,
+  workspaceShowsTableStatusDotOpen,
+  workspaceShowsTableStatusDotOther,
+  workspaceShowsTableStatusLabelClosed,
+  workspaceShowsTableStatusLabelOpen,
+  workspaceShowsTableStatusLabelOther,
   workspaceTableCellMeta,
 } from "@/app/(admin)/admin/_components/workspaceUi";
-import {
-  workspaceTableBodyCellPadding,
-  workspaceTableHeaderCellPadding,
-} from "@/app/(admin)/admin/_components/WorkspaceTableRow";
 import {
   getOwnerSelfPayWeeklyPayout,
   voidOwnerSelfPayWeek,
@@ -75,9 +89,12 @@ import {
 } from "./executionTracking";
 import { SetAsideEntriesPanel } from "./SetAsideEntriesPanel";
 
+type ExecutionRowId = "tax" | "reinvest" | "owner";
+
 type ExecutionRow = {
-  id: string;
+  id: ExecutionRowId;
   label: string;
+  subtitle: string;
   kind: ExecutionRowKind;
   target: number;
   recorded: number;
@@ -92,19 +109,262 @@ type ExecutionRow = {
 
 export type ExecutionPanelKind = "tax" | "reinvest" | "owner";
 
-function statusToneClass(status: ExecutionRowStatus): string {
+const PLAN_ROW_ICON_WELL: Record<ExecutionRowId, string> = {
+  tax: [WORKSPACE_ICON_WELL_SHELL, "bg-rose-100 text-rose-700"].join(" "),
+  reinvest: [WORKSPACE_ICON_WELL_SHELL, "bg-emerald-100 text-emerald-700"].join(
+    " ",
+  ),
+  owner: [WORKSPACE_ICON_WELL_SHELL, "bg-amber-100 text-amber-800"].join(" "),
+};
+
+const PLAN_ROW_PROGRESS_FILL: Record<ExecutionRowId, string> = {
+  tax: "bg-rose-400/90",
+  reinvest: "bg-emerald-500/85",
+  owner: "bg-amber-500/85",
+};
+
+const PLAN_ROW_STATUS_DOT = "h-1.5 w-1.5 shrink-0 rounded-full";
+const PLAN_ROW_STATUS_ROW = "mt-1.5 inline-flex items-center gap-1.5";
+const PLAN_ROW_STATUS_LABEL = "text-[11px] font-medium leading-none sm:text-xs";
+/** Fixed width so progress tracks align across rows (reinvestment row reference). */
+const PLAN_ROW_PROGRESS_WIDTH = "w-[12rem]";
+
+function executionProgressPercent(
+  recorded: number,
+  target: number,
+): number | null {
+  if (target <= 0) return null;
+  return Math.min(100, Math.round((recorded / target) * 100));
+}
+
+function PlanRowIcon({ rowId }: { rowId: ExecutionRowId }) {
+  const iconClass = "h-5 w-5";
+  if (rowId === "tax") {
+    return <CircleStackIcon className={iconClass} aria-hidden />;
+  }
+  if (rowId === "reinvest") {
+    return <ShoppingBagIcon className={iconClass} aria-hidden />;
+  }
+  return <UserIcon className={iconClass} aria-hidden />;
+}
+
+function PlanRowStatusDot({
+  status,
+  label,
+}: {
+  status: ExecutionRowStatus;
+  label: string;
+}) {
+  let dotClass: string;
+  let labelClass: string;
+
   switch (status) {
     case "complete":
-      return "text-emerald-800";
+      dotClass = workspaceShowsTableStatusDotClosed;
+      labelClass = workspaceShowsTableStatusLabelClosed;
+      break;
     case "partial":
-      return "text-amber-800";
-    case "not_started":
-      return "text-stone-600";
+      dotClass = workspaceShowsTableStatusDotOpen;
+      labelClass = workspaceShowsTableStatusLabelOpen;
+      break;
     case "no_target":
-      return "text-stone-500";
+      dotClass = workspaceShowsTableStatusDotOther;
+      labelClass = "text-stone-500";
+      break;
+    case "not_started":
     default:
-      return "text-stone-600";
+      dotClass = workspaceShowsTableStatusDotOther;
+      labelClass = workspaceShowsTableStatusLabelOther;
+      break;
   }
+
+  return (
+    <span className={PLAN_ROW_STATUS_ROW}>
+      <span
+        className={`${PLAN_ROW_STATUS_DOT} ${dotClass} translate-y-px`}
+        aria-hidden
+      />
+      <span className={`${PLAN_ROW_STATUS_LABEL} ${labelClass}`}>{label}</span>
+    </span>
+  );
+}
+
+function PlanRowProgress({
+  label,
+  recorded,
+  target,
+  rowId,
+}: {
+  label: string;
+  recorded: number;
+  target: number;
+  rowId: ExecutionRowId;
+}) {
+  const percent = executionProgressPercent(recorded, target);
+
+  if (percent == null) {
+    return null;
+  }
+
+  return (
+    <div className={`mt-2 shrink-0 ${PLAN_ROW_PROGRESS_WIDTH}`}>
+      <div className="flex items-center gap-2">
+        <div
+          className="h-1 min-h-1 min-w-0 flex-1 overflow-hidden rounded-full bg-stone-200/70"
+          role="progressbar"
+          aria-valuenow={percent}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-label={`${label} progress, ${percent} percent`}
+        >
+          <div
+            className={`h-full rounded-full transition-[width] duration-300 ${PLAN_ROW_PROGRESS_FILL[rowId]}`}
+            style={{ width: `${percent}%` }}
+          />
+        </div>
+        <span className="shrink-0 text-[11px] font-medium tabular-nums text-stone-500">
+          {percent}%
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function PlanRowIdentity({
+  label,
+  subtitle,
+  rowId,
+  status,
+  statusLabel,
+  recorded,
+  target,
+}: {
+  label: string;
+  subtitle: string;
+  rowId: ExecutionRowId;
+  status: ExecutionRowStatus;
+  statusLabel: string;
+  recorded: number;
+  target: number;
+}) {
+  return (
+    <div className="flex min-w-0 items-start gap-3">
+      <span className={`shrink-0 ${PLAN_ROW_ICON_WELL[rowId]}`} aria-hidden>
+        <PlanRowIcon rowId={rowId} />
+      </span>
+      <div className="min-w-0">
+        <p className="font-semibold text-stone-900">{label}</p>
+        <p className="mt-0.5 text-xs leading-snug text-stone-500">{subtitle}</p>
+        <PlanRowStatusDot status={status} label={statusLabel} />
+        <PlanRowProgress
+          label={label}
+          recorded={recorded}
+          target={target}
+          rowId={rowId}
+        />
+      </div>
+    </div>
+  );
+}
+
+function ExecutionRecordedCell({ row }: { row: ExecutionRow }) {
+  return (
+    <>
+      {row.recordedHref ? (
+        <Link
+          href={row.recordedHref}
+          className="underline-offset-2 hover:text-stone-900 hover:underline"
+        >
+          {formatCurrency(row.recorded)}
+        </Link>
+      ) : (
+        formatCurrency(row.recorded)
+      )}
+      {row.recorded > 0 && row.recordedHref ? (
+        <span className={`mt-1 block ${workspaceTableCellMeta}`}>
+          <Link
+            href={row.recordedHref}
+            className="font-medium text-stone-600 underline-offset-2 hover:text-stone-900 hover:underline"
+          >
+            {WORKFLOW_BH_VIEW_LEDGER_ROW}
+          </Link>
+        </span>
+      ) : null}
+    </>
+  );
+}
+
+function ExecutionActionCell({ row }: { row: ExecutionRow }) {
+  return (
+    <div className="flex flex-col items-end gap-1.5">
+      {row.action}
+      {row.historyHref ? (
+        <Link
+          href={row.historyHref}
+          className="text-xs font-medium text-stone-600 underline-offset-2 hover:text-stone-900 hover:underline"
+        >
+          {WORKFLOW_BH_VIEW_SET_ASIDE_ENTRIES}
+        </Link>
+      ) : null}
+    </div>
+  );
+}
+
+function ExecutionMobileCard({ row }: { row: ExecutionRow }) {
+  return (
+    <article
+      className={`rounded-lg border border-stone-200/80 p-4 ${
+        row.emphasize ? "bg-stone-50/70" : "bg-white"
+      }`}
+    >
+      <PlanRowIdentity
+        label={row.label}
+        subtitle={row.subtitle}
+        rowId={row.id}
+        status={row.status}
+        statusLabel={row.statusLabel}
+        recorded={row.recorded}
+        target={row.target}
+      />
+
+      <dl className="mt-4 grid grid-cols-3 gap-x-2 gap-y-3 border-t border-stone-100 pt-4">
+        <div className="min-w-0">
+          <dt className="text-[11px] font-medium text-stone-500">
+            {WORKFLOW_BH_COL_TARGET}
+          </dt>
+          <dd
+            className={`mt-1 text-sm font-medium leading-tight text-stone-800 ${workspaceMoneyTabular}`}
+          >
+            {formatCurrency(row.target)}
+          </dd>
+        </div>
+        <div className="min-w-0">
+          <dt className="text-[11px] font-medium text-stone-500">
+            {WORKFLOW_BH_COL_RECORDED}
+          </dt>
+          <dd
+            className={`mt-1 text-sm font-medium leading-tight text-stone-800 ${workspaceMoneyTabular}`}
+          >
+            <ExecutionRecordedCell row={row} />
+          </dd>
+        </div>
+        <div className="min-w-0">
+          <dt className="text-[11px] font-medium text-stone-500">
+            {WORKFLOW_BH_COL_REMAINING}
+          </dt>
+          <dd
+            className={`mt-1 text-sm font-semibold leading-tight text-stone-900 ${workspaceMoneyTabular}`}
+          >
+            {formatCurrency(row.remaining)}
+          </dd>
+        </div>
+      </dl>
+
+      <div className="mt-4 flex justify-end border-t border-stone-100 pt-4">
+        <ExecutionActionCell row={row} />
+      </div>
+    </article>
+  );
 }
 
 export function ExecutionTrackingSection({
@@ -177,17 +437,22 @@ export function ExecutionTrackingSection({
     if (!payout) return [];
 
     const ledgerWeek = { weekStart: weekStartYmd, weekEnd: weekEndYmd };
+    const setAsideHistoryHref =
+      allocations != null &&
+      allocations.entries.some((entry) => !entry.voidedAt)
+        ? `${BUSINESS_HEALTH_HREF}#execution-set-aside-entries`
+        : null;
 
     const buildRow = (args: {
-      id: string;
+      id: ExecutionRowId;
       label: string;
+      subtitle: string;
       kind: ExecutionRowKind;
       target: number;
       recorded: number;
       recordedHref: string | null;
-      historyHref: string;
+      historyHref: string | null;
       emphasize?: boolean;
-      recordLabel: string;
       panelKind: ExecutionPanelKind;
       recordVariant?: "default" | "primary";
       extraAction?: ReactNode;
@@ -203,6 +468,7 @@ export function ExecutionTrackingSection({
       return {
         id: args.id,
         label: args.label,
+        subtitle: args.subtitle,
         kind: args.kind,
         target: args.target,
         recorded: args.recorded,
@@ -213,16 +479,17 @@ export function ExecutionTrackingSection({
         historyHref: args.historyHref,
         emphasize: args.emphasize,
         action: (
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-col items-end gap-1.5">
             {canRecord ? (
               <WorkspaceSidePanelTrigger
-                label={args.recordLabel}
-                variant={args.recordVariant ?? "default"}
+                label={WORKFLOW_BH_RECORD_PLAN_ITEM}
+                variant={args.recordVariant ?? "primary"}
                 open={panel === args.panelKind}
                 onClick={() => onOpenPanel(args.panelKind, remaining)}
+                className="w-auto shrink-0"
               />
             ) : (
-              <span className="text-xs text-stone-500">
+              <span className="text-right text-xs text-stone-500">
                 Nothing left to record
               </span>
             )}
@@ -241,18 +508,19 @@ export function ExecutionTrackingSection({
       buildRow({
         id: "tax",
         label: WORKFLOW_BH_ROW_TAX_SET_ASIDE,
+        subtitle: WORKFLOW_BH_ROW_TAX_SET_ASIDE_SUBTITLE,
         kind: "set_aside",
         target: taxTarget,
         recorded: taxRecorded,
         recordedHref:
           taxRecorded > 0 ? taxSetAsideLedgerHref(ledgerWeek) : null,
-        historyHref: `${BUSINESS_HEALTH_HREF}#execution-set-aside-entries`,
-        recordLabel: WORKFLOW_BH_RECORD_TAX_SET_ASIDE,
+        historyHref: setAsideHistoryHref,
         panelKind: "tax",
       }),
       buildRow({
         id: "reinvest",
         label: WORKFLOW_BH_ROW_REINVESTMENT,
+        subtitle: WORKFLOW_BH_ROW_REINVESTMENT_SUBTITLE,
         kind: "set_aside",
         target: reinvestTarget,
         recorded: reinvestRecorded,
@@ -260,21 +528,20 @@ export function ExecutionTrackingSection({
           reinvestRecorded > 0
             ? reinvestmentSetAsideLedgerHref(ledgerWeek)
             : null,
-        historyHref: `${BUSINESS_HEALTH_HREF}#execution-set-aside-entries`,
-        recordLabel: WORKFLOW_BH_RECORD_REINVESTMENT,
+        historyHref: setAsideHistoryHref,
         panelKind: "reinvest",
       }),
       buildRow({
         id: "owner",
         label: WORKFLOW_BH_ROW_OWNER_PAYOUT,
+        subtitle: WORKFLOW_BH_ROW_OWNER_PAYOUT_SUBTITLE,
         kind: "owner_payout",
         target: ownerTarget,
         recorded: ownerRecorded,
         recordedHref:
           ownerRecorded > 0 ? ownerPayoutLedgerHref(ledgerWeek) : null,
-        historyHref: `${BUSINESS_HEALTH_HREF}#owner-payout-history`,
+        historyHref: null,
         emphasize: true,
-        recordLabel: WORKFLOW_OWNER_RECORD_PAYOUT_LABEL,
         panelKind: "owner",
         recordVariant: "primary",
         extraAction: hasActiveOwnerPayout ? (
@@ -282,7 +549,7 @@ export function ExecutionTrackingSection({
             type="button"
             disabled={voidingOwner}
             onClick={() => setVoidOwnerOpen(true)}
-            className={`${workspaceActionSecondarySm} w-full justify-center sm:w-auto`}
+            className="text-xs font-medium text-stone-600 underline-offset-2 hover:text-stone-900 hover:underline disabled:cursor-not-allowed disabled:opacity-50"
           >
             {WORKFLOW_BH_VOID_OWNER_PAYOUT_LABEL}
           </button>
@@ -299,9 +566,17 @@ export function ExecutionTrackingSection({
     onOpenPanel,
     hasActiveOwnerPayout,
     voidingOwner,
+    allocations,
   ]);
 
   const hasTargets = payout != null && payout.completedShowCount > 0;
+  const setAsideEntriesEmpty =
+    allocations != null &&
+    allocations.entries.filter((entry) => !entry.voidedAt).length === 0;
+
+  if (loading) {
+    return <BusinessHealthExecutionSectionSkeleton />;
+  }
 
   return (
     <WorkspaceCard
@@ -309,185 +584,170 @@ export function ExecutionTrackingSection({
       aria-label={WORKFLOW_BH_THIS_PERIOD_PLAN_HEADING}
     >
       <WorkspaceCardHeader
+        toolbar
         title={WORKFLOW_BH_THIS_PERIOD_PLAN_HEADING}
-        titleClassName="text-lg font-semibold text-stone-900"
-        actions={
-          <Link
-            href={SETTINGS_FINANCIAL_HREF}
-            className="text-sm font-medium text-stone-600 underline-offset-2 hover:text-stone-900 hover:underline"
-          >
-            Financial Preferences →
-          </Link>
-        }
-      />
-      <WorkspaceCardBody className="space-y-4">
-        {loading ? (
-          <div
-            className="h-40 animate-pulse rounded-md bg-stone-100/80"
-            aria-hidden
-          />
-        ) : error ? (
-          <WorkspaceInlineError
-            title="Could not load this period plan"
-            message={error}
-            onRetry={() => void load()}
-          />
-        ) : !hasTargets || !payout ? (
-          <p className="text-sm text-stone-600">
-            {WORKFLOW_BH_EXECUTION_UNAVAILABLE}{" "}
-            <Link
-              href={SHOWS_HREF}
-              className="font-medium text-stone-800 underline-offset-2 hover:underline"
-            >
-              Go to Shows
-            </Link>
-            .
-          </p>
-        ) : (
-          <>
-            <p className="text-sm text-stone-600">
+        subtitle={
+          !loading && payout ? (
+            <>
               {WORKFLOW_OWNER_USING_STRATEGY_PREFIX}{" "}
               <span className="font-medium text-stone-900">
                 {strategyDisplayLabel(payout.strategyType)}
               </span>{" "}
               {WORKFLOW_OWNER_USING_STRATEGY_SUFFIX}
+            </>
+          ) : undefined
+        }
+        actions={
+          !loading && payout ? (
+            <Link
+              href={SETTINGS_FINANCIAL_HREF}
+              className={workspaceActionSecondaryMd}
+            >
+              <AdjustmentsHorizontalIcon
+                className={workspaceActionIconMd}
+                aria-hidden
+              />
+              {WORKFLOW_BH_HERO_ADJUST_PLAN}
+            </Link>
+          ) : undefined
+        }
+        titleClassName="text-lg font-semibold text-stone-900"
+      />
+      <WorkspaceCardBody className="space-y-5">
+        {error ? (
+          <WorkspaceInlineError
+            title="Could not load this period plan"
+            message={error}
+            onRetry={() => void load()}
+          />
+        ) : !payout ? null : !hasTargets ? (
+          <div className="space-y-3">
+            <p className="text-sm text-stone-500">
+              {WORKFLOW_BH_PERIOD_PLAN_NO_TARGETS_NOTE}
             </p>
             <p className="text-sm text-stone-600">
-              {WORKFLOW_BH_EXECUTION_TRACKING_INTRO}
+              {WORKFLOW_BH_EXECUTION_UNAVAILABLE}{" "}
+              <Link
+                href={SHOWS_HREF}
+                className="font-medium text-stone-800 underline-offset-2 hover:underline"
+              >
+                Go to Shows
+              </Link>
+              .
             </p>
+          </div>
+        ) : (
+          <>
+            <div className="-mx-4 border-y border-stone-100/90 bg-admin-mutedStrip/50 px-4 py-3 sm:-mx-5 sm:px-5">
+              <PeriodPlanWaterfall payoutDetail={payout} />
+            </div>
 
-            <PeriodPlanWaterfall payoutDetail={payout} />
+            <div className="space-y-5">
+              <div className="space-y-3 md:hidden">
+                {rows.map((row) => (
+                  <ExecutionMobileCard key={row.id} row={row} />
+                ))}
+              </div>
 
-            <div className="overflow-x-auto rounded-md border border-stone-200/90">
-              <table className="min-w-full text-left text-sm">
-                <thead className="border-b border-stone-200/90 bg-stone-50/60">
-                  <tr>
-                    <th
-                      scope="col"
-                      className={`${workspaceTableHeaderCellPadding} font-semibold text-stone-700`}
-                    >
-                      <span className="sr-only">Category</span>
-                    </th>
-                    <th
-                      scope="col"
-                      className={`${workspaceTableHeaderCellPadding} text-xs font-semibold uppercase tracking-wider text-stone-500`}
-                    >
-                      {WORKFLOW_BH_COL_TARGET}
-                    </th>
-                    <th
-                      scope="col"
-                      className={`${workspaceTableHeaderCellPadding} text-xs font-semibold uppercase tracking-wider text-stone-500`}
-                    >
-                      {WORKFLOW_BH_COL_RECORDED}
-                    </th>
-                    <th
-                      scope="col"
-                      className={`${workspaceTableHeaderCellPadding} text-xs font-semibold uppercase tracking-wider text-stone-500`}
-                    >
-                      {WORKFLOW_BH_COL_REMAINING}
-                    </th>
-                    <th
-                      scope="col"
-                      className={`${workspaceTableHeaderCellPadding} text-xs font-semibold uppercase tracking-wider text-stone-500`}
-                    >
-                      {WORKFLOW_BH_COL_STATUS}
-                    </th>
-                    <th
-                      scope="col"
-                      className={`${workspaceTableHeaderCellPadding} text-xs font-semibold uppercase tracking-wider text-stone-500`}
-                    >
-                      {WORKFLOW_BH_COL_ACTION}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((row) => (
-                    <tr
-                      key={row.id}
-                      className={`border-b border-stone-100 last:border-b-0 ${
-                        row.emphasize
-                          ? "bg-stone-50/80 ring-1 ring-inset ring-stone-200/70"
-                          : ""
-                      }`}
-                    >
+              <div className="hidden overflow-x-auto border-t border-stone-100 md:block">
+                <table className="min-w-full text-left text-sm">
+                  <thead>
+                    <tr className="border-b border-stone-100">
                       <th
-                        scope="row"
-                        className={`${workspaceTableBodyCellPadding} font-semibold text-stone-900`}
+                        scope="col"
+                        className="py-3 pr-4 text-xs font-semibold text-stone-500 sm:pr-5"
                       >
-                        {row.label}
+                        {WORKFLOW_BH_COL_PLAN_ITEM}
                       </th>
-                      <td
-                        className={`${workspaceTableBodyCellPadding} font-medium text-stone-800 ${workspaceMoneyTabular}`}
+                      <th
+                        scope="col"
+                        className="px-4 py-3 text-xs font-semibold text-stone-500 sm:px-5"
                       >
-                        {formatCurrency(row.target)}
-                      </td>
-                      <td
-                        className={`${workspaceTableBodyCellPadding} font-medium text-stone-800 ${workspaceMoneyTabular}`}
+                        {WORKFLOW_BH_COL_TARGET}
+                      </th>
+                      <th
+                        scope="col"
+                        className="px-4 py-3 text-xs font-semibold text-stone-500 sm:px-5"
                       >
-                        {row.recordedHref ? (
-                          <Link
-                            href={row.recordedHref}
-                            className="underline-offset-2 hover:text-stone-900 hover:underline"
-                          >
-                            {formatCurrency(row.recorded)}
-                          </Link>
-                        ) : (
-                          formatCurrency(row.recorded)
-                        )}
-                        {row.recorded > 0 && row.recordedHref ? (
-                          <span
-                            className={`mt-1 block ${workspaceTableCellMeta}`}
-                          >
-                            <Link
-                              href={row.recordedHref}
-                              className="font-medium text-stone-600 underline-offset-2 hover:text-stone-900 hover:underline"
-                            >
-                              {WORKFLOW_BH_VIEW_LEDGER_ROW}
-                            </Link>
-                          </span>
-                        ) : null}
-                      </td>
-                      <td
-                        className={`${workspaceTableBodyCellPadding} font-semibold text-stone-900 ${workspaceMoneyTabular}`}
+                        {WORKFLOW_BH_COL_RECORDED}
+                      </th>
+                      <th
+                        scope="col"
+                        className="px-4 py-3 text-xs font-semibold text-stone-500 sm:px-5"
                       >
-                        {formatCurrency(row.remaining)}
-                      </td>
-                      <td
-                        className={`${workspaceTableBodyCellPadding} text-sm font-medium ${statusToneClass(row.status)}`}
-                      >
-                        {row.statusLabel}
-                      </td>
-                      <td className={workspaceTableBodyCellPadding}>
-                        <div className="flex min-w-[10rem] flex-col gap-2">
-                          {row.action}
-                          {row.historyHref ? (
-                            <Link
-                              href={row.historyHref}
-                              className="text-xs font-medium text-stone-600 underline-offset-2 hover:text-stone-900 hover:underline"
-                            >
-                              {row.id === "owner"
-                                ? WORKFLOW_BH_VIEW_PAYOUT_HISTORY
-                                : WORKFLOW_BH_VIEW_SET_ASIDE_ENTRIES}
-                            </Link>
-                          ) : null}
-                        </div>
-                      </td>
+                        {WORKFLOW_BH_COL_REMAINING}
+                      </th>
+                      <th scope="col" className="px-4 py-3 text-right sm:px-5">
+                        <span className="sr-only">
+                          {WORKFLOW_BH_COL_ACTION}
+                        </span>
+                      </th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="divide-y divide-stone-100">
+                    {rows.map((row) => (
+                      <tr
+                        key={row.id}
+                        className={row.emphasize ? "bg-stone-50/40" : undefined}
+                      >
+                        <th
+                          scope="row"
+                          className="py-5 pr-4 align-top sm:pr-5 sm:py-6"
+                        >
+                          <PlanRowIdentity
+                            label={row.label}
+                            subtitle={row.subtitle}
+                            rowId={row.id}
+                            status={row.status}
+                            statusLabel={row.statusLabel}
+                            recorded={row.recorded}
+                            target={row.target}
+                          />
+                        </th>
+                        <td
+                          className={`px-4 py-5 align-top font-medium text-stone-800 sm:px-5 sm:py-6 ${workspaceMoneyTabular}`}
+                        >
+                          {formatCurrency(row.target)}
+                        </td>
+                        <td
+                          className={`px-4 py-5 align-top font-medium text-stone-800 sm:px-5 sm:py-6 ${workspaceMoneyTabular}`}
+                        >
+                          <ExecutionRecordedCell row={row} />
+                        </td>
+                        <td
+                          className={`px-4 py-5 align-top font-semibold text-stone-900 sm:px-5 sm:py-6 ${workspaceMoneyTabular}`}
+                        >
+                          {formatCurrency(row.remaining)}
+                        </td>
+                        <td className="px-4 py-5 align-top text-right sm:px-5 sm:py-6">
+                          <ExecutionActionCell row={row} />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
 
             {allocations ? (
               <div
                 id="execution-set-aside-entries"
-                className="scroll-mt-24 border-t border-stone-100 pt-4"
+                className="scroll-mt-24 border-t border-stone-100 pt-5"
               >
-                <p className="mb-2 text-xs text-stone-500">
-                  {WORKFLOW_BH_SET_ASIDE_ENTRIES_VOID_HINT}
+                <p className="mb-3 flex items-start gap-2 rounded-md bg-stone-50/60 px-3 py-2.5 text-xs leading-relaxed text-stone-600">
+                  <InformationCircleIcon
+                    className="mt-0.5 h-4 w-4 shrink-0 text-stone-400"
+                    aria-hidden
+                  />
+                  <span>
+                    {setAsideEntriesEmpty
+                      ? WORKFLOW_BH_SET_ASIDE_ENTRIES_EMPTY
+                      : WORKFLOW_BH_SET_ASIDE_ENTRIES_VOID_HINT}
+                  </span>
                 </p>
                 <SetAsideEntriesPanel
                   entries={allocations.entries}
+                  hideEmptyMessage={setAsideEntriesEmpty}
                   onChanged={() => void load()}
                 />
               </div>

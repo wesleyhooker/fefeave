@@ -23,6 +23,10 @@ import {
   WorkspaceGridItem,
 } from "@/app/(admin)/admin/_components/WorkspaceGrid";
 import { WorkspaceInlineError } from "@/app/(admin)/admin/_components/WorkspaceInlineError";
+import {
+  LedgerContentSkeleton,
+  LedgerTimelineSkeleton,
+} from "@/app/(admin)/admin/_components/AdminPageSkeletons";
 import { WorkspaceNativeSelect } from "@/app/(admin)/admin/_components/WorkspaceNativeSelect";
 import {
   fetchFinancialActivity,
@@ -296,287 +300,289 @@ export default function FinancialActivityPage() {
         />
       }
     >
-      <WorkspaceGrid variant="stack">
-        {error ? (
+      {loading && events.length === 0 && stats == null ? (
+        <LedgerContentSkeleton />
+      ) : (
+        <WorkspaceGrid variant="stack">
+          {error ? (
+            <WorkspaceGridItem span="full">
+              <WorkspaceInlineError
+                title="Could not load financial activity."
+                message={error}
+                onRetry={() => setReloadToken((t) => t + 1)}
+                className="mb-4"
+              />
+            </WorkspaceGridItem>
+          ) : null}
+
           <WorkspaceGridItem span="full">
-            <WorkspaceInlineError
-              title="Could not load financial activity."
-              message={error}
-              onRetry={() => setReloadToken((t) => t + 1)}
-              className="mb-4"
-            />
+            <section aria-labelledby="activity-stats-heading">
+              <h2
+                id="activity-stats-heading"
+                className="mb-3 text-sm font-semibold text-stone-900"
+              >
+                All ledger statistics
+              </h2>
+              <p className="mb-3 text-sm text-stone-600">
+                Counts for the full event ledger. Timeline filters below do not
+                change these totals.
+              </p>
+              <AdminSummaryStatGrid
+                items={statItems}
+                aria-label="All ledger statistics"
+              />
+            </section>
           </WorkspaceGridItem>
-        ) : null}
 
-        <WorkspaceGridItem span="full">
-          <section aria-labelledby="activity-stats-heading">
-            <h2
-              id="activity-stats-heading"
-              className="mb-3 text-sm font-semibold text-stone-900"
-            >
-              All ledger statistics
-            </h2>
-            <p className="mb-3 text-sm text-stone-600">
-              Counts for the full event ledger. Timeline filters below do not
-              change these totals.
-            </p>
-            <AdminSummaryStatGrid
-              items={statItems}
-              aria-label="All ledger statistics"
-            />
-          </section>
-        </WorkspaceGridItem>
-
-        <WorkspaceGridItem span="full">
-          <WorkspaceGrid variant="ledger-aside">
-            <WorkspaceGridItem column="main">
-              <WorkspaceGrid variant="stack" className="gap-6">
-                <WorkspaceGridItem span="full">
-                  <WorkspaceCard aria-labelledby="activity-filters-heading">
-                    <WorkspaceCardBody padding={false} className="p-4 sm:p-5">
-                      <h2
-                        id="activity-filters-heading"
-                        className="text-sm font-semibold text-stone-900"
-                      >
-                        Filters
-                      </h2>
-                      {vendorFilterId ? (
-                        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-sky-100 bg-sky-50 px-3 py-2 text-sm text-stone-800">
-                          <span>
-                            Vendor:{" "}
-                            <span className="font-medium">
-                              {vendorFilterName ?? "Vendor filter active"}
-                            </span>
-                          </span>
-                          <button
-                            type="button"
-                            className={workspaceActionSecondarySm}
-                            onClick={clearVendorFilter}
-                          >
-                            Clear vendor
-                          </button>
-                        </div>
-                      ) : null}
-                      <form
-                        onSubmit={applyFilters}
-                        className="mt-4 grid gap-4 sm:grid-cols-2"
-                      >
-                        <div>
-                          <label
-                            htmlFor="activity-category"
-                            className={workspaceFormLabelSecondary}
-                          >
-                            Category
-                          </label>
-                          <WorkspaceNativeSelect
-                            id="activity-category"
-                            value={category}
-                            onChange={(e) => {
-                              resetPageForFilterChange();
-                              setCategory(
-                                e.target.value as FinancialEventCategory | "",
-                              );
-                            }}
-                          >
-                            {FINANCIAL_EVENT_CATEGORY_OPTIONS.map((opt) => (
-                              <option
-                                key={opt.value || "all"}
-                                value={opt.value}
-                              >
-                                {opt.label}
-                              </option>
-                            ))}
-                          </WorkspaceNativeSelect>
-                        </div>
-                        <div>
-                          <label
-                            htmlFor="activity-event-type"
-                            className={workspaceFormLabelSecondary}
-                          >
-                            Event type
-                          </label>
-                          <WorkspaceNativeSelect
-                            id="activity-event-type"
-                            value={eventType}
-                            onChange={(e) => {
-                              resetPageForFilterChange();
-                              setEventType(
-                                e.target.value as FinancialEventType | "",
-                              );
-                            }}
-                          >
-                            {FINANCIAL_EVENT_TYPE_OPTIONS.map((opt) => (
-                              <option
-                                key={opt.value || "all"}
-                                value={opt.value}
-                              >
-                                {opt.label}
-                              </option>
-                            ))}
-                          </WorkspaceNativeSelect>
-                        </div>
-                        <div>
-                          <label
-                            htmlFor="activity-date-from"
-                            className={workspaceFormLabelSecondary}
-                          >
-                            Effective from
-                          </label>
-                          <input
-                            id="activity-date-from"
-                            type="date"
-                            value={dateFrom}
-                            onChange={(e) => {
-                              resetPageForFilterChange();
-                              setDateFrom(e.target.value);
-                            }}
-                            className={workspaceDateInput}
-                          />
-                        </div>
-                        <div>
-                          <label
-                            htmlFor="activity-date-to"
-                            className={workspaceFormLabelSecondary}
-                          >
-                            Effective to
-                          </label>
-                          <input
-                            id="activity-date-to"
-                            type="date"
-                            value={dateTo}
-                            onChange={(e) => {
-                              resetPageForFilterChange();
-                              setDateTo(e.target.value);
-                            }}
-                            className={workspaceDateInput}
-                          />
-                        </div>
-                        <div className="flex flex-wrap items-end gap-2 sm:col-span-2">
-                          <button
-                            type="submit"
-                            className={workspaceActionSecondarySm}
-                          >
-                            Apply filters
-                          </button>
-                          <button
-                            type="button"
-                            className={workspaceActionSecondarySm}
-                            onClick={clearFilters}
-                          >
-                            Clear
-                          </button>
-                        </div>
-                      </form>
-                    </WorkspaceCardBody>
-                  </WorkspaceCard>
-                </WorkspaceGridItem>
-
-                <WorkspaceGridItem span="full">
-                  <WorkspaceCard aria-labelledby="activity-timeline-heading">
-                    <WorkspaceCardHeader
-                      toolbar
-                      title="Activity timeline"
-                      actions={
-                        <p
-                          className={`${workspaceTableCellMeta} ${workspaceMoneyTabular}`}
+          <WorkspaceGridItem span="full">
+            <WorkspaceGrid variant="ledger-aside">
+              <WorkspaceGridItem column="main">
+                <WorkspaceGrid variant="stack" className="gap-6">
+                  <WorkspaceGridItem span="full">
+                    <WorkspaceCard aria-labelledby="activity-filters-heading">
+                      <WorkspaceCardBody padding={false} className="p-4 sm:p-5">
+                        <h2
+                          id="activity-filters-heading"
+                          className="text-sm font-semibold text-stone-900"
                         >
-                          {totalEvents} event{totalEvents === 1 ? "" : "s"}
-                        </p>
-                      }
-                    />
-
-                    {loading ? (
-                      <WorkspaceCardBody
-                        padding={false}
-                        className="px-4 py-6 sm:px-5"
-                      >
-                        <p className="text-sm text-stone-500">
-                          Loading activity…
-                        </p>
+                          Filters
+                        </h2>
+                        {vendorFilterId ? (
+                          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-sky-100 bg-sky-50 px-3 py-2 text-sm text-stone-800">
+                            <span>
+                              Vendor:{" "}
+                              <span className="font-medium">
+                                {vendorFilterName ?? "Vendor filter active"}
+                              </span>
+                            </span>
+                            <button
+                              type="button"
+                              className={workspaceActionSecondarySm}
+                              onClick={clearVendorFilter}
+                            >
+                              Clear vendor
+                            </button>
+                          </div>
+                        ) : null}
+                        <form
+                          onSubmit={applyFilters}
+                          className="mt-4 grid gap-4 sm:grid-cols-2"
+                        >
+                          <div>
+                            <label
+                              htmlFor="activity-category"
+                              className={workspaceFormLabelSecondary}
+                            >
+                              Category
+                            </label>
+                            <WorkspaceNativeSelect
+                              id="activity-category"
+                              value={category}
+                              onChange={(e) => {
+                                resetPageForFilterChange();
+                                setCategory(
+                                  e.target.value as FinancialEventCategory | "",
+                                );
+                              }}
+                            >
+                              {FINANCIAL_EVENT_CATEGORY_OPTIONS.map((opt) => (
+                                <option
+                                  key={opt.value || "all"}
+                                  value={opt.value}
+                                >
+                                  {opt.label}
+                                </option>
+                              ))}
+                            </WorkspaceNativeSelect>
+                          </div>
+                          <div>
+                            <label
+                              htmlFor="activity-event-type"
+                              className={workspaceFormLabelSecondary}
+                            >
+                              Event type
+                            </label>
+                            <WorkspaceNativeSelect
+                              id="activity-event-type"
+                              value={eventType}
+                              onChange={(e) => {
+                                resetPageForFilterChange();
+                                setEventType(
+                                  e.target.value as FinancialEventType | "",
+                                );
+                              }}
+                            >
+                              {FINANCIAL_EVENT_TYPE_OPTIONS.map((opt) => (
+                                <option
+                                  key={opt.value || "all"}
+                                  value={opt.value}
+                                >
+                                  {opt.label}
+                                </option>
+                              ))}
+                            </WorkspaceNativeSelect>
+                          </div>
+                          <div>
+                            <label
+                              htmlFor="activity-date-from"
+                              className={workspaceFormLabelSecondary}
+                            >
+                              Effective from
+                            </label>
+                            <input
+                              id="activity-date-from"
+                              type="date"
+                              value={dateFrom}
+                              onChange={(e) => {
+                                resetPageForFilterChange();
+                                setDateFrom(e.target.value);
+                              }}
+                              className={workspaceDateInput}
+                            />
+                          </div>
+                          <div>
+                            <label
+                              htmlFor="activity-date-to"
+                              className={workspaceFormLabelSecondary}
+                            >
+                              Effective to
+                            </label>
+                            <input
+                              id="activity-date-to"
+                              type="date"
+                              value={dateTo}
+                              onChange={(e) => {
+                                resetPageForFilterChange();
+                                setDateTo(e.target.value);
+                              }}
+                              className={workspaceDateInput}
+                            />
+                          </div>
+                          <div className="flex flex-wrap items-end gap-2 sm:col-span-2">
+                            <button
+                              type="submit"
+                              className={workspaceActionSecondarySm}
+                            >
+                              Apply filters
+                            </button>
+                            <button
+                              type="button"
+                              className={workspaceActionSecondarySm}
+                              onClick={clearFilters}
+                            >
+                              Clear
+                            </button>
+                          </div>
+                        </form>
                       </WorkspaceCardBody>
-                    ) : events.length === 0 ? (
-                      <WorkspaceCardBody
-                        padding={false}
-                        className="px-4 py-6 sm:px-5"
-                      >
-                        <p className="text-sm text-stone-500">
-                          No financial events match these filters yet.
-                        </p>
-                      </WorkspaceCardBody>
-                    ) : (
-                      <ul className="mt-2 divide-y divide-stone-100">
-                        {events.map((event) => (
-                          <ActivityTimelineRow key={event.id} event={event} />
-                        ))}
-                      </ul>
-                    )}
+                    </WorkspaceCard>
+                  </WorkspaceGridItem>
 
-                    {totalPages > 1 ? (
-                      <WorkspaceCardFooter className="mt-4 border-stone-100">
-                        <div className="flex items-center justify-between gap-3">
-                          <button
-                            type="button"
-                            className={workspaceActionSecondarySm}
-                            disabled={page <= 1 || loading}
-                            onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  <WorkspaceGridItem span="full">
+                    <WorkspaceCard aria-labelledby="activity-timeline-heading">
+                      <WorkspaceCardHeader
+                        toolbar
+                        title="Activity timeline"
+                        actions={
+                          <p
+                            className={`${workspaceTableCellMeta} ${workspaceMoneyTabular}`}
                           >
-                            Previous
-                          </button>
-                          <span className="text-sm text-stone-600">
-                            Page {page} of {totalPages}
-                          </span>
-                          <button
-                            type="button"
-                            className={workspaceActionSecondarySm}
-                            disabled={page >= totalPages || loading}
-                            onClick={() => setPage((p) => p + 1)}
-                          >
-                            Next
-                          </button>
-                        </div>
-                      </WorkspaceCardFooter>
-                    ) : null}
-                  </WorkspaceCard>
-                </WorkspaceGridItem>
-              </WorkspaceGrid>
-            </WorkspaceGridItem>
+                            {totalEvents} event{totalEvents === 1 ? "" : "s"}
+                          </p>
+                        }
+                      />
 
-            <WorkspaceGridItem column="aside">
-              <WorkspaceCard aria-labelledby="ledger-health-heading">
-                <WorkspaceCardBody>
-                  <h2
-                    id="ledger-health-heading"
-                    className="text-sm font-semibold text-stone-900"
-                  >
-                    Ledger health
-                  </h2>
-                  <p className="mt-1 text-sm text-stone-600">
-                    Known ledger limitations — informational only.
-                  </p>
-                  <ul className="mt-4 space-y-4">
-                    {ACTIVITY_LEDGER_HEALTH_ITEMS.map((item) => (
-                      <li
-                        key={item.id}
-                        className="rounded-lg border border-stone-200 bg-stone-50 p-3"
-                      >
-                        <p className="text-sm font-medium text-stone-900">
-                          {item.label}
-                        </p>
-                        <p className="mt-1 text-xs font-medium uppercase tracking-wide text-amber-800">
-                          {item.status}
-                        </p>
-                        <p className="mt-2 text-sm text-stone-600">
-                          {item.detail}
-                        </p>
-                      </li>
-                    ))}
-                  </ul>
-                </WorkspaceCardBody>
-              </WorkspaceCard>
-            </WorkspaceGridItem>
-          </WorkspaceGrid>
-        </WorkspaceGridItem>
-      </WorkspaceGrid>
+                      {loading ? (
+                        <WorkspaceCardBody
+                          padding={false}
+                          className="px-4 py-6 sm:px-5"
+                        >
+                          <LedgerTimelineSkeleton />
+                        </WorkspaceCardBody>
+                      ) : events.length === 0 ? (
+                        <WorkspaceCardBody
+                          padding={false}
+                          className="px-4 py-6 sm:px-5"
+                        >
+                          <p className="text-sm text-stone-500">
+                            No financial events match these filters yet.
+                          </p>
+                        </WorkspaceCardBody>
+                      ) : (
+                        <ul className="mt-2 divide-y divide-stone-100">
+                          {events.map((event) => (
+                            <ActivityTimelineRow key={event.id} event={event} />
+                          ))}
+                        </ul>
+                      )}
+
+                      {totalPages > 1 ? (
+                        <WorkspaceCardFooter className="mt-4 border-stone-100">
+                          <div className="flex items-center justify-between gap-3">
+                            <button
+                              type="button"
+                              className={workspaceActionSecondarySm}
+                              disabled={page <= 1 || loading}
+                              onClick={() => setPage((p) => Math.max(1, p - 1))}
+                            >
+                              Previous
+                            </button>
+                            <span className="text-sm text-stone-600">
+                              Page {page} of {totalPages}
+                            </span>
+                            <button
+                              type="button"
+                              className={workspaceActionSecondarySm}
+                              disabled={page >= totalPages || loading}
+                              onClick={() => setPage((p) => p + 1)}
+                            >
+                              Next
+                            </button>
+                          </div>
+                        </WorkspaceCardFooter>
+                      ) : null}
+                    </WorkspaceCard>
+                  </WorkspaceGridItem>
+                </WorkspaceGrid>
+              </WorkspaceGridItem>
+
+              <WorkspaceGridItem column="aside">
+                <WorkspaceCard aria-labelledby="ledger-health-heading">
+                  <WorkspaceCardBody>
+                    <h2
+                      id="ledger-health-heading"
+                      className="text-sm font-semibold text-stone-900"
+                    >
+                      Ledger health
+                    </h2>
+                    <p className="mt-1 text-sm text-stone-600">
+                      Known ledger limitations — informational only.
+                    </p>
+                    <ul className="mt-4 space-y-4">
+                      {ACTIVITY_LEDGER_HEALTH_ITEMS.map((item) => (
+                        <li
+                          key={item.id}
+                          className="rounded-lg border border-stone-200 bg-stone-50 p-3"
+                        >
+                          <p className="text-sm font-medium text-stone-900">
+                            {item.label}
+                          </p>
+                          <p className="mt-1 text-xs font-medium uppercase tracking-wide text-amber-800">
+                            {item.status}
+                          </p>
+                          <p className="mt-2 text-sm text-stone-600">
+                            {item.detail}
+                          </p>
+                        </li>
+                      ))}
+                    </ul>
+                  </WorkspaceCardBody>
+                </WorkspaceCard>
+              </WorkspaceGridItem>
+            </WorkspaceGrid>
+          </WorkspaceGridItem>
+        </WorkspaceGrid>
+      )}
     </AdminWorkspacePageLayout>
   );
 }

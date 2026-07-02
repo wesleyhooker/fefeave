@@ -54,8 +54,91 @@ async function assertBellDropdown(page, label) {
     );
   }
 
+  const zIndex = await menu.evaluate((el) =>
+    window.getComputedStyle(el).zIndex,
+  );
+  if (Number(zIndex) < 90) {
+    throw new Error(
+      `${label}: dropdown z-index ${zIndex} is below right-panel layer (90)`,
+    );
+  }
+
+  const centerX = box.x + box.width / 2;
+  const centerY = box.y + Math.min(box.height / 2, 48);
+  const hitTarget = await page.evaluate(
+    ({ x, y }) => {
+      const el = document.elementFromPoint(x, y);
+      return el?.closest("#workspace-notifications-menu") != null;
+    },
+    { x: centerX, y: centerY },
+  );
+  if (!hitTarget) {
+    throw new Error(
+      `${label}: dropdown is obscured at center (elementFromPoint missed menu)`,
+    );
+  }
+
   await page.keyboard.press("Escape");
   await menu.waitFor({ state: "hidden", timeout: 5000 });
+}
+
+async function assertBellAboveBusinessHealthPanelScrim(page, label) {
+  await bootstrap(page, "/admin/business-health");
+
+  const snapshotBtn = page
+    .getByRole("button", { name: /Update cash snapshot/i })
+    .first();
+  if ((await snapshotBtn.count()) === 0) {
+    throw new Error(`${label}: Update cash snapshot button not found`);
+  }
+
+  await snapshotBtn.click();
+  await page.getByRole("dialog").waitFor({ state: "visible", timeout: 15000 });
+
+  const bell = page.getByRole("button", { name: /^Notifications/i }).first();
+  if ((await bell.count()) === 0) {
+    throw new Error(`${label}: notifications bell button not found`);
+  }
+
+  await bell.click();
+  const menu = page.locator("#workspace-notifications-menu");
+  await menu.waitFor({ state: "visible", timeout: 10000 });
+
+  const box = await menu.boundingBox();
+  if (!box) {
+    throw new Error(`${label}: could not measure dropdown bounds`);
+  }
+
+  const zIndex = await menu.evaluate((el) =>
+    window.getComputedStyle(el).zIndex,
+  );
+  if (Number(zIndex) < 90) {
+    throw new Error(
+      `${label}: dropdown z-index ${zIndex} is below right-panel layer (90)`,
+    );
+  }
+
+  const centerX = box.x + box.width / 2;
+  const centerY = box.y + Math.min(box.height / 2, 48);
+  const hitTarget = await page.evaluate(
+    ({ x, y }) => {
+      const el = document.elementFromPoint(x, y);
+      return el?.closest("#workspace-notifications-menu") != null;
+    },
+    { x: centerX, y: centerY },
+  );
+  if (!hitTarget) {
+    throw new Error(
+      `${label}: dropdown is obscured at center with panel scrim present`,
+    );
+  }
+
+  await page.keyboard.press("Escape");
+  await menu.waitFor({ state: "hidden", timeout: 5000 });
+  await page
+    .getByRole("dialog")
+    .waitFor({ state: "hidden", timeout: 10000 })
+    .catch(() => {});
 }
 
 const browser = await chromium.launch({ headless: true });
@@ -76,7 +159,21 @@ try {
     await context.close();
   }
 
-  console.log("Notifications bell smoke passed (desktop + mobile).");
+  {
+    const context = await browser.newContext({
+      viewport: { width: 1280, height: 800 },
+    });
+    const page = await context.newPage();
+    await assertBellAboveBusinessHealthPanelScrim(
+      page,
+      "business-health-panel-open",
+    );
+    await context.close();
+  }
+
+  console.log(
+    "Notifications bell smoke passed (dashboard desktop/mobile + business-health panel).",
+  );
 } finally {
   await browser.close();
 }

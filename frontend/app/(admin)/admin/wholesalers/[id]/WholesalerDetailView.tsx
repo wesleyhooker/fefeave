@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { BALANCES_PAGE_BREADCRUMB } from "@/app/(admin)/admin/_lib/adminSidebarNav";
 import { AdminWorkspacePageLayout } from "@/app/(admin)/admin/_components/AdminWorkspacePageLayout";
+import { VendorDetailPageSkeleton } from "@/app/(admin)/admin/_components/AdminPageSkeletons";
 import { WorkspaceInlineError } from "@/app/(admin)/admin/_components/WorkspaceInlineError";
 import { workspaceEntityPageHeader } from "@/app/(admin)/admin/_lib/workspaceEntityPageHeader";
 import { VendorDetailBackLink } from "./_components/VendorDetailBackLink";
@@ -239,7 +240,7 @@ export function WholesalerDetailView({ id }: { id: string }) {
         containerTier="full"
         pageHeader={vendorDetailPageHeader}
       >
-        <p className="text-sm text-admin-inkMuted">Loading vendor…</p>
+        <VendorDetailPageSkeleton />
       </AdminWorkspacePageLayout>
     );
   }

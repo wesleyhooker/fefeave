@@ -53,5 +53,9 @@ export const workspaceHostPageRoot =
 export const workspaceHostPageMain =
   'relative flex min-h-0 min-w-0 flex-1 flex-col';
 
+/** Work surface column inside a right-panel host — receives the desktop scrim. */
+export const workspaceHostPageWorkSurfaceHost =
+  'relative z-0 flex min-h-0 min-w-0 flex-1 flex-col';
+
 export const workspaceHostPageMainScrim =
   'absolute inset-0 hidden cursor-default bg-stone-900/[0.08] lg:block';

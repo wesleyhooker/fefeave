@@ -5,17 +5,32 @@ import {
   Cog6ToothIcon,
 } from "@heroicons/react/24/outline";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { LogoutForm } from "@/app/_components/auth/LogoutForm";
 import { SETTINGS_HREF } from "../../_lib/adminSidebarNav";
+import { WORKFLOW_CHROME_RETURN_TO_WEBSITE } from "../../_lib/adminWorkflowCopy";
 import {
   workspaceActionIconMd,
+  workspaceChromeDropdownLayer,
   workspaceChromeHover,
+  workspaceChromeProfileMenuActions,
+  workspaceChromeProfileMenuIdentity,
+  workspaceChromeProfileMenuIdentityLabel,
+  workspaceChromeProfileMenuItem,
+  workspaceChromeProfileMenuRolePill,
+  workspaceChromeProfileMenuShell,
   workspaceSidebarAvatar,
-  workspaceSidebarRolePill,
-  workspaceSidebarSignOut,
 } from "../workspaceUi";
 import { WorkspaceNotificationsMenu } from "./WorkspaceNotificationsMenu";
+import {
+  useWorkspaceChromeDropdownPosition,
+  WORKSPACE_CHROME_PROFILE_DROPDOWN_MAX_WIDTH_PX,
+} from "./useWorkspaceChromeDropdownPosition";
+
+const PROFILE_MENU_ID = "workspace-profile-menu";
+const PROFILE_TRIGGER_ID = "workspace-profile-menu-trigger";
 
 function headerAvatarInitial(email: string | null): string {
   const s = email?.trim();
@@ -51,15 +66,31 @@ function WorkspaceProfileMenu({
   email: string | null;
   roles: string[];
 }) {
+  const pathname = usePathname();
   const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const menuStyle = useWorkspaceChromeDropdownPosition(triggerRef, open, {
+    maxWidthPx: WORKSPACE_CHROME_PROFILE_DROPDOWN_MAX_WIDTH_PX,
+  });
   const displayLine = email?.trim() || "Signed in";
+
+  const closeMenu = useCallback(() => setOpen(false), []);
+
+  useEffect(() => {
+    closeMenu();
+  }, [pathname, closeMenu]);
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent | TouchEvent) {
-      if (ref.current && !ref.current.contains(event.target as Node)) {
-        setOpen(false);
+      const target = event.target as Node;
+      if (
+        triggerRef.current?.contains(target) ||
+        menuRef.current?.contains(target)
+      ) {
+        return;
       }
+      closeMenu();
     }
     document.addEventListener("mousedown", handleClickOutside);
     document.addEventListener("touchstart", handleClickOutside);
@@ -67,18 +98,74 @@ function WorkspaceProfileMenu({
       document.removeEventListener("mousedown", handleClickOutside);
       document.removeEventListener("touchstart", handleClickOutside);
     };
-  }, []);
+  }, [closeMenu]);
+
+  useEffect(() => {
+    if (!open) return;
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") closeMenu();
+    }
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [open, closeMenu]);
+
+  const menuPanel = (
+    <div
+      ref={menuRef}
+      id={PROFILE_MENU_ID}
+      role="menu"
+      aria-labelledby={PROFILE_TRIGGER_ID}
+      className={`${workspaceChromeDropdownLayer} ${workspaceChromeProfileMenuShell}`}
+      style={menuStyle ?? undefined}
+    >
+      <div className={workspaceChromeProfileMenuIdentity}>
+        <p className={workspaceChromeProfileMenuIdentityLabel}>{displayLine}</p>
+        {roles.length > 0 ? (
+          <div
+            className="mt-2.5 flex flex-wrap gap-1.5"
+            aria-label="Your roles"
+          >
+            {roles.map((role) => (
+              <span key={role} className={workspaceChromeProfileMenuRolePill}>
+                {role}
+              </span>
+            ))}
+          </div>
+        ) : null}
+      </div>
+      <div className={workspaceChromeProfileMenuActions}>
+        <Link
+          href="/"
+          role="menuitem"
+          onClick={closeMenu}
+          className={workspaceChromeProfileMenuItem}
+        >
+          {WORKFLOW_CHROME_RETURN_TO_WEBSITE}
+        </Link>
+        <LogoutForm
+          buttonClassName={workspaceChromeProfileMenuItem}
+          onSubmit={closeMenu}
+        >
+          <ArrowRightOnRectangleIcon
+            className={workspaceActionIconMd}
+            aria-hidden
+          />
+          <span>Sign out</span>
+        </LogoutForm>
+      </div>
+    </div>
+  );
 
   return (
-    <div className="relative shrink-0" ref={ref}>
+    <div className="relative shrink-0" ref={triggerRef}>
       <button
         type="button"
-        id="workspace-profile-menu-trigger"
-        onClick={() => setOpen((v) => !v)}
+        id={PROFILE_TRIGGER_ID}
+        onClick={() => setOpen((value) => !value)}
         className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-admin-actionPrimary/45 ${workspaceChromeHover}`}
         aria-expanded={open}
         aria-haspopup="true"
-        aria-controls={open ? "workspace-profile-menu" : undefined}
+        aria-controls={open ? PROFILE_MENU_ID : undefined}
         aria-label="Account menu"
       >
         <span
@@ -88,44 +175,10 @@ function WorkspaceProfileMenu({
           {headerAvatarInitial(email)}
         </span>
       </button>
-      {open ? (
-        <div
-          id="workspace-profile-menu"
-          role="menu"
-          aria-labelledby="workspace-profile-menu-trigger"
-          className="absolute right-0 top-full z-50 mt-1.5 w-[min(18rem,calc(100vw-2rem))] rounded-lg border border-stone-200/90 bg-white py-2 shadow-lg"
-        >
-          <div className="border-b border-stone-100 px-3 pb-2.5 pt-1">
-            <p className="truncate text-sm font-medium text-stone-900">
-              {displayLine}
-            </p>
-            {roles.length > 0 ? (
-              <div
-                className="mt-2 flex flex-wrap gap-1"
-                aria-label="Your roles"
-              >
-                {roles.map((role) => (
-                  <span key={role} className={workspaceSidebarRolePill}>
-                    {role}
-                  </span>
-                ))}
-              </div>
-            ) : null}
-          </div>
-          <div className="px-2 pt-1">
-            <LogoutForm
-              buttonClassName={`${workspaceSidebarSignOut} w-full justify-start rounded-md px-2 py-2 text-sm`}
-              onSubmit={() => setOpen(false)}
-            >
-              <ArrowRightOnRectangleIcon
-                className={workspaceActionIconMd}
-                aria-hidden
-              />
-              <span>Sign out</span>
-            </LogoutForm>
-          </div>
-        </div>
-      ) : null}
+
+      {open && menuStyle && typeof document !== "undefined"
+        ? createPortal(menuPanel, document.body)
+        : null}
     </div>
   );
 }

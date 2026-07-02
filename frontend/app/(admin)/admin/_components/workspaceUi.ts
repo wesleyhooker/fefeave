@@ -162,6 +162,31 @@ export const workspaceShellColumn = `flex min-h-0 min-w-0 flex-1 flex-col ${WORK
  */
 export const workspaceGlobalHeaderBar = 'relative z-20';
 
+/**
+ * Layer for header chrome dropdowns (notifications bell, profile menu).
+ * Above right panels/drawers (`z-[90]`), below help tooltips (`z-[100]`).
+ */
+export const workspaceChromeDropdownLayer = 'z-[95]';
+
+/** Header profile menu shell — warm elevated surface on admin canvas. */
+export const workspaceChromeProfileMenuShell =
+  'flex flex-col overflow-hidden rounded-workspace-lg border border-admin-border/90 bg-admin-surfaceElevated py-1 shadow-workspace-surface-warm ring-1 ring-stone-400/10';
+
+/** Clay identity band at top of header profile menu. */
+export const workspaceChromeProfileMenuIdentity =
+  'border-b border-admin-border/50 bg-gradient-to-b from-fefe-warm-sand/50 via-admin-kpiSoft/40 to-admin-surfaceElevated px-3.5 pb-3 pt-2.5';
+
+/** Primary identity line (email) in profile menu. */
+export const workspaceChromeProfileMenuIdentityLabel =
+  'truncate text-sm font-semibold leading-snug text-admin-ink';
+
+/** Role chips — warm boutique pill on clay band. */
+export const workspaceChromeProfileMenuRolePill =
+  'rounded-full border border-admin-border/45 bg-white/85 px-2 py-0.5 text-[11px] font-medium leading-none text-stone-700 shadow-[0_1px_2px_rgba(120,113,108,0.06)]';
+
+/** Action rows block below identity. */
+export const workspaceChromeProfileMenuActions = 'space-y-0.5 px-2 py-2';
+
 /** Workspace selector cluster — sits flush on canvas (no lifted white chip). */
 export const workspaceHeaderBrandCluster =
   'flex min-w-0 items-center gap-2 rounded-xl border border-admin-border/45 bg-admin-canvas px-2.5 py-2 md:gap-2.5 md:px-3 md:py-1.5';
@@ -179,6 +204,15 @@ export const workspaceChromeTransition =
  */
 export const workspaceChromeHover = `${workspaceChromeTransition} hover:bg-gray-200/55 active:bg-gray-300/35`;
 export const workspaceChromeHoverWarm = `${workspaceChromeTransition} hover:bg-stone-200/45 active:bg-stone-300/30`;
+
+/** Header profile menu row — sign out, return to website, etc. */
+export const workspaceChromeProfileMenuItem = [
+  'flex w-full min-h-11 items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm font-medium text-stone-800',
+  workspaceChromeTransition,
+  'hover:bg-admin-kpiSoft/42 hover:text-stone-900 hover:shadow-[inset_3px_0_0_0_rgb(var(--admin-action-primary)_/_0.18)]',
+  'active:bg-admin-kpiSoft/55',
+  'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-admin-actionPrimary/45',
+].join(' ');
 
 // --- Sidebar nav (active + inactive item, icon glyph) -----------------------
 

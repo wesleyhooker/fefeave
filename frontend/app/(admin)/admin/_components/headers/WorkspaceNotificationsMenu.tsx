@@ -4,6 +4,7 @@ import { BellIcon } from "@heroicons/react/24/outline";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { formatCurrency } from "@/lib/format";
 import { formatTimeAgo } from "@/app/(admin)/admin/_lib/timeAgo";
 import {
@@ -14,13 +15,18 @@ import { useWorkspaceAttention } from "../WorkspaceAttentionContext";
 import { useWorkspaceNotifications } from "../WorkspaceNotificationsContext";
 import {
   workspaceActionIconMd,
+  workspaceChromeDropdownLayer,
   workspaceChromeHover,
   workspaceShowsTableStatusDotOpen,
 } from "../workspaceUi";
+import { useWorkspaceChromeDropdownPosition } from "./useWorkspaceChromeDropdownPosition";
 import type { WorkspaceNotification } from "@/src/lib/api/notifications";
 
 const MENU_ID = "workspace-notifications-menu";
 const TRIGGER_ID = "workspace-notifications-menu-trigger";
+
+const MENU_SHELL_CLASS =
+  "flex flex-col overflow-hidden rounded-lg border border-stone-200/90 bg-white shadow-lg";
 
 function attentionItemHref(item: AttentionItem): string {
   if (item.kind === "navigate") return item.href;
@@ -84,14 +90,16 @@ export function WorkspaceNotificationsMenu() {
     listLoading,
     listError,
     unreadError,
-    refreshList,
+    refresh,
     markRead,
     markAllRead,
   } = useWorkspaceNotifications();
 
   const [open, setOpen] = useState(false);
   const [markingAll, setMarkingAll] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const menuStyle = useWorkspaceChromeDropdownPosition(triggerRef, open);
 
   const attentionRows = useMemo(
     () => attentionItemsForDropdown(attentionItems),
@@ -109,11 +117,11 @@ export function WorkspaceNotificationsMenu() {
     setOpen((prev) => {
       const next = !prev;
       if (next) {
-        void refreshList();
+        void refresh();
       }
       return next;
     });
-  }, [refreshList]);
+  }, [refresh]);
 
   useEffect(() => {
     closeMenu();
@@ -121,9 +129,14 @@ export function WorkspaceNotificationsMenu() {
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent | TouchEvent) {
-      if (ref.current && !ref.current.contains(event.target as Node)) {
-        closeMenu();
+      const target = event.target as Node;
+      if (
+        triggerRef.current?.contains(target) ||
+        menuRef.current?.contains(target)
+      ) {
+        return;
       }
+      closeMenu();
     }
     document.addEventListener("mousedown", handleClickOutside);
     document.addEventListener("touchstart", handleClickOutside);
@@ -194,8 +207,139 @@ export function WorkspaceNotificationsMenu() {
       />
     ) : null;
 
+  const menuPanel = open ? (
+    <div
+      ref={menuRef}
+      id={MENU_ID}
+      role="menu"
+      aria-labelledby={TRIGGER_ID}
+      className={`${workspaceChromeDropdownLayer} ${MENU_SHELL_CLASS}`}
+      style={menuStyle ?? undefined}
+    >
+      <div className="overflow-y-auto py-2">
+        {showAllCaughtUp ? (
+          <p className="px-4 py-6 text-center text-sm text-stone-500">
+            All caught up
+          </p>
+        ) : null}
+
+        {attentionRows.length > 0 ? (
+          <section className="px-2 pb-2">
+            <h3 className="px-2 pb-1.5 text-[11px] font-semibold uppercase tracking-wide text-stone-500">
+              Needs attention
+            </h3>
+            <ul className="space-y-0.5">
+              {attentionRows.map((item) => (
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => handleAttentionClick(item)}
+                    className="flex w-full flex-col rounded-md px-2 py-2 text-left transition-colors hover:bg-stone-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-admin-actionPrimary/45"
+                  >
+                    <span className="text-sm font-medium text-stone-900">
+                      {item.label}
+                    </span>
+                    {attentionItemDescription(item) ? (
+                      <span className="mt-0.5 text-xs text-stone-600">
+                        {attentionItemDescription(item)}
+                      </span>
+                    ) : null}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+
+        <section className="border-t border-stone-100 px-2 pt-2">
+          <div className="flex items-center justify-between gap-2 px-2 pb-1.5">
+            <h3 className="text-[11px] font-semibold uppercase tracking-wide text-stone-500">
+              Recent updates
+            </h3>
+            {hasUnread ? (
+              <button
+                type="button"
+                onClick={() => void handleMarkAllRead()}
+                disabled={markingAll}
+                className="shrink-0 text-[11px] font-medium text-admin-actionPrimary hover:underline disabled:opacity-50"
+              >
+                {markingAll ? "Marking…" : "Mark all read"}
+              </button>
+            ) : null}
+          </div>
+
+          {listError || unreadError ? (
+            <p className="px-2 py-2 text-xs text-amber-800">
+              Could not load updates. Try again shortly.
+            </p>
+          ) : null}
+
+          {listLoading && !hasNotifications ? (
+            <p className="px-2 py-3 text-sm text-stone-500">Loading…</p>
+          ) : null}
+
+          {!listLoading && !hasNotifications && !listError ? (
+            <p className="px-2 py-3 text-sm text-stone-500">
+              No recent updates
+            </p>
+          ) : null}
+
+          {hasNotifications ? (
+            <ul className="space-y-0.5">
+              {notifications.map((notification) => (
+                <li key={notification.id}>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => void handleNotificationClick(notification)}
+                    className={`flex w-full gap-2 rounded-md px-2 py-2 text-left transition-colors hover:bg-stone-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-admin-actionPrimary/45 ${
+                      notification.read ? "opacity-80" : ""
+                    }`}
+                  >
+                    <NotificationSeverityDot severity={notification.severity} />
+                    <span className="min-w-0 flex-1">
+                      <span
+                        className={`block truncate text-sm ${
+                          notification.read
+                            ? "font-normal text-stone-700"
+                            : "font-semibold text-stone-900"
+                        }`}
+                      >
+                        {notification.title}
+                      </span>
+                      {notification.body ? (
+                        <span className="mt-0.5 block truncate text-xs text-stone-600">
+                          {notification.body}
+                        </span>
+                      ) : null}
+                      <span className="mt-0.5 block text-[11px] text-stone-500">
+                        {formatTimeAgo(notification.occurred_at)}
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </section>
+      </div>
+
+      <div className="border-t border-stone-100 px-3 py-2">
+        <Link
+          href="/admin/ledger"
+          role="menuitem"
+          onClick={closeMenu}
+          className="block rounded-md px-1 py-1.5 text-sm font-medium text-admin-actionPrimary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-admin-actionPrimary/45"
+        >
+          View ledger
+        </Link>
+      </div>
+    </div>
+  ) : null;
+
   return (
-    <div className="relative shrink-0" ref={ref}>
+    <div className="relative shrink-0" ref={triggerRef}>
       <button
         type="button"
         id={TRIGGER_ID}
@@ -211,138 +355,9 @@ export function WorkspaceNotificationsMenu() {
         {attentionDot}
       </button>
 
-      {open ? (
-        <div
-          id={MENU_ID}
-          role="menu"
-          aria-labelledby={TRIGGER_ID}
-          className="absolute right-0 top-full z-50 mt-1.5 flex max-h-[min(28rem,calc(100dvh-6rem))] flex-col overflow-hidden rounded-lg border border-stone-200/90 bg-white shadow-lg max-sm:fixed max-sm:left-4 max-sm:right-4 max-sm:top-[4.25rem] max-sm:mt-0 max-sm:w-auto sm:w-[min(22rem,calc(100vw-2rem))] sm:max-w-[calc(100vw-2rem)]"
-        >
-          <div className="overflow-y-auto py-2">
-            {showAllCaughtUp ? (
-              <p className="px-4 py-6 text-center text-sm text-stone-500">
-                All caught up
-              </p>
-            ) : null}
-
-            {attentionRows.length > 0 ? (
-              <section className="px-2 pb-2">
-                <h3 className="px-2 pb-1.5 text-[11px] font-semibold uppercase tracking-wide text-stone-500">
-                  Needs attention
-                </h3>
-                <ul className="space-y-0.5">
-                  {attentionRows.map((item) => (
-                    <li key={item.id}>
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => handleAttentionClick(item)}
-                        className="flex w-full flex-col rounded-md px-2 py-2 text-left transition-colors hover:bg-stone-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-admin-actionPrimary/45"
-                      >
-                        <span className="text-sm font-medium text-stone-900">
-                          {item.label}
-                        </span>
-                        {attentionItemDescription(item) ? (
-                          <span className="mt-0.5 text-xs text-stone-600">
-                            {attentionItemDescription(item)}
-                          </span>
-                        ) : null}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            ) : null}
-
-            <section className="border-t border-stone-100 px-2 pt-2">
-              <div className="flex items-center justify-between gap-2 px-2 pb-1.5">
-                <h3 className="text-[11px] font-semibold uppercase tracking-wide text-stone-500">
-                  Recent updates
-                </h3>
-                {hasUnread ? (
-                  <button
-                    type="button"
-                    onClick={() => void handleMarkAllRead()}
-                    disabled={markingAll}
-                    className="shrink-0 text-[11px] font-medium text-admin-actionPrimary hover:underline disabled:opacity-50"
-                  >
-                    {markingAll ? "Marking…" : "Mark all read"}
-                  </button>
-                ) : null}
-              </div>
-
-              {listError || unreadError ? (
-                <p className="px-2 py-2 text-xs text-amber-800">
-                  Could not load updates. Try again shortly.
-                </p>
-              ) : null}
-
-              {listLoading && !hasNotifications ? (
-                <p className="px-2 py-3 text-sm text-stone-500">Loading…</p>
-              ) : null}
-
-              {!listLoading && !hasNotifications && !listError ? (
-                <p className="px-2 py-3 text-sm text-stone-500">
-                  No recent updates
-                </p>
-              ) : null}
-
-              {hasNotifications ? (
-                <ul className="space-y-0.5">
-                  {notifications.map((notification) => (
-                    <li key={notification.id}>
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() =>
-                          void handleNotificationClick(notification)
-                        }
-                        className={`flex w-full gap-2 rounded-md px-2 py-2 text-left transition-colors hover:bg-stone-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-admin-actionPrimary/45 ${
-                          notification.read ? "opacity-80" : ""
-                        }`}
-                      >
-                        <NotificationSeverityDot
-                          severity={notification.severity}
-                        />
-                        <span className="min-w-0 flex-1">
-                          <span
-                            className={`block truncate text-sm ${
-                              notification.read
-                                ? "font-normal text-stone-700"
-                                : "font-semibold text-stone-900"
-                            }`}
-                          >
-                            {notification.title}
-                          </span>
-                          {notification.body ? (
-                            <span className="mt-0.5 block truncate text-xs text-stone-600">
-                              {notification.body}
-                            </span>
-                          ) : null}
-                          <span className="mt-0.5 block text-[11px] text-stone-500">
-                            {formatTimeAgo(notification.occurred_at)}
-                          </span>
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-            </section>
-          </div>
-
-          <div className="border-t border-stone-100 px-3 py-2">
-            <Link
-              href="/admin/ledger"
-              role="menuitem"
-              onClick={closeMenu}
-              className="block rounded-md px-1 py-1.5 text-sm font-medium text-admin-actionPrimary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-admin-actionPrimary/45"
-            >
-              View ledger
-            </Link>
-          </div>
-        </div>
-      ) : null}
+      {open && menuStyle && typeof document !== "undefined"
+        ? createPortal(menuPanel, document.body)
+        : null}
     </div>
   );
 }

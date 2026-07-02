@@ -6,15 +6,12 @@ import { getCurrentWeekBounds } from "@/lib/weekRange";
 import { AdminWorkspacePageLayout } from "@/app/(admin)/admin/_components/AdminWorkspacePageLayout";
 import { WORKSPACE_TOP_LEVEL_PAGE_HEADERS } from "@/app/(admin)/admin/_lib/workspaceTopLevelPageHeaders";
 import { WorkspaceInlineError } from "@/app/(admin)/admin/_components/WorkspaceInlineError";
-import {
-  WorkspaceGrid,
-  WorkspaceGridItem,
-} from "@/app/(admin)/admin/_components/WorkspaceGrid";
 import { WorkspacePageWithRightPanel } from "@/app/(admin)/admin/_components/WorkspacePageWithRightPanel";
 import {
   WORKFLOW_BH_RECORD_OWNER_PAYOUT_PANEL_TITLE,
   WORKFLOW_BH_RECORD_REINVEST_PANEL_TITLE,
   WORKFLOW_BH_RECORD_TAX_PANEL_TITLE,
+  WORKFLOW_BH_SNAPSHOT_PANEL_TITLE,
 } from "@/app/(admin)/admin/_lib/adminWorkflowCopy";
 import {
   getOwnerActivityPage,
@@ -26,8 +23,6 @@ import {
   deriveOwnerWeekStatus,
   type OwnerWeekStatus,
 } from "./owner-draw/ownerWeekStatus";
-import { CashPositionSection } from "./CashPositionSection";
-import { BusinessHealthSummaryCard } from "./BusinessHealthSummaryCard";
 import {
   ExecutionTrackingSection,
   type ExecutionPanelKind,
@@ -36,29 +31,21 @@ import { RecordSetAsideForm } from "./RecordSetAsideForm";
 import { RecordOwnerPayoutForm } from "./RecordOwnerPayoutForm";
 import { OwnerPayoutHistorySection } from "./owner-draw/OwnerPayoutHistorySection";
 import { findCurrentWeekTransactions } from "./owner-draw/ownerWeekStatus";
+import { BusinessHealthContentSkeleton } from "../_components/AdminPageSkeletons";
+import { RecordCashSnapshotForm } from "./_components/RecordCashSnapshotForm";
+import { BusinessHealthHeroCard } from "./_components/BusinessHealthHeroCard";
+
+type BusinessHealthPanelKind = ExecutionPanelKind | "snapshot" | null;
 
 function toNum(value: string): number {
   const n = Number(value);
   return Number.isFinite(n) ? n : 0;
 }
 
-function BusinessHealthPageSkeleton() {
-  return (
-    <div className="space-y-6">
-      <div className="grid gap-6 lg:grid-cols-12">
-        <div className="h-48 animate-pulse rounded-lg border border-stone-200/90 bg-white/90 lg:col-span-8" />
-        <div className="h-48 animate-pulse rounded-lg border border-stone-200/90 bg-white/90 lg:col-span-4" />
-      </div>
-      <div className="h-64 animate-pulse rounded-lg border border-stone-200/90 bg-white/90" />
-      <div className="h-48 animate-pulse rounded-lg border border-stone-200/90 bg-white/90" />
-    </div>
-  );
-}
-
 export default function BusinessHealthPageContent() {
   const weekBounds = useMemo(() => getCurrentWeekBounds(), []);
   const [reloadToken, setReloadToken] = useState(0);
-  const [panel, setPanel] = useState<ExecutionPanelKind | null>(null);
+  const [panel, setPanel] = useState<BusinessHealthPanelKind>(null);
   const [panelRemaining, setPanelRemaining] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -137,13 +124,17 @@ export default function BusinessHealthPageContent() {
     });
   }, [weeklyPayout, currentWeek]);
 
-  const openPanel = useCallback(
+  const openExecutionPanel = useCallback(
     (kind: ExecutionPanelKind, remaining: number) => {
       setPanelRemaining(remaining);
       setPanel(kind);
     },
     [],
   );
+
+  const openSnapshotPanel = useCallback(() => {
+    setPanel("snapshot");
+  }, []);
 
   const panelTitle =
     panel === "tax"
@@ -152,7 +143,9 @@ export default function BusinessHealthPageContent() {
         ? WORKFLOW_BH_RECORD_REINVEST_PANEL_TITLE
         : panel === "owner"
           ? WORKFLOW_BH_RECORD_OWNER_PAYOUT_PANEL_TITLE
-          : "";
+          : panel === "snapshot"
+            ? WORKFLOW_BH_SNAPSHOT_PANEL_TITLE
+            : "";
 
   const handleRecorded = useCallback(() => {
     dispatchWorkspaceInvalidate();
@@ -166,7 +159,7 @@ export default function BusinessHealthPageContent() {
         containerTier="full"
         pageHeader={WORKSPACE_TOP_LEVEL_PAGE_HEADERS.businessHealth}
       >
-        <BusinessHealthPageSkeleton />
+        <BusinessHealthContentSkeleton />
       </AdminWorkspacePageLayout>
     );
   }
@@ -216,6 +209,8 @@ export default function BusinessHealthPageContent() {
             remainingAmount={panelRemaining}
             onSuccess={handleRecorded}
           />
+        ) : panel === "snapshot" ? (
+          <RecordCashSnapshotForm onSuccess={handleRecorded} />
         ) : null
       }
     >
@@ -223,46 +218,32 @@ export default function BusinessHealthPageContent() {
         containerTier="full"
         pageHeader={WORKSPACE_TOP_LEVEL_PAGE_HEADERS.businessHealth}
       >
-        <WorkspaceGrid variant="twelve" className="gap-6 md:gap-7">
-          <WorkspaceGridItem span="primary">
-            <CashPositionSection
-              reloadToken={reloadToken}
-              onSnapshotSaved={bumpReload}
-            />
-          </WorkspaceGridItem>
+        <div className="space-y-7 md:space-y-8">
+          <BusinessHealthHeroCard
+            weekBounds={weekBounds}
+            reloadToken={reloadToken}
+            onRequestSnapshotPanel={openSnapshotPanel}
+          />
 
-          <WorkspaceGridItem span="secondary">
-            <BusinessHealthSummaryCard
-              weekBounds={weekBounds}
-              reloadToken={reloadToken}
-            />
-          </WorkspaceGridItem>
+          <ExecutionTrackingSection
+            weekStartYmd={weekBounds.startStr}
+            weekEndYmd={weekBounds.endStr}
+            reloadToken={reloadToken}
+            panel={panel === "snapshot" ? null : panel}
+            onOpenPanel={openExecutionPanel}
+            hasActiveOwnerPayout={
+              currentWeek.active != null && !currentWeek.active.voidedAt
+            }
+            onPayoutChanged={bumpReload}
+          />
 
-          <WorkspaceGridItem span="full">
-            <ExecutionTrackingSection
-              weekStartYmd={weekBounds.startStr}
-              weekEndYmd={weekBounds.endStr}
-              reloadToken={reloadToken}
-              panel={panel}
-              onOpenPanel={openPanel}
-              hasActiveOwnerPayout={
-                currentWeek.active != null && !currentWeek.active.voidedAt
-              }
-              onPayoutChanged={bumpReload}
-            />
-          </WorkspaceGridItem>
-
-          <WorkspaceGridItem span="full">
-            <OwnerPayoutHistorySection
-              transactions={activity.transactions}
-              currentWeekStartStr={weekBounds.startStr}
-              currentPeriodTransaction={
-                currentWeek.active ?? currentWeek.voided
-              }
-              currentPeriodStatus={currentPeriodStatus}
-            />
-          </WorkspaceGridItem>
-        </WorkspaceGrid>
+          <OwnerPayoutHistorySection
+            transactions={activity.transactions}
+            currentWeekStartStr={weekBounds.startStr}
+            currentPeriodTransaction={currentWeek.active ?? currentWeek.voided}
+            currentPeriodStatus={currentPeriodStatus}
+          />
+        </div>
       </AdminWorkspacePageLayout>
     </WorkspacePageWithRightPanel>
   );

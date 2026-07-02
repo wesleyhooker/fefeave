@@ -1,75 +1,100 @@
 "use client";
 
-import Link from "next/link";
-import { ChevronDownIcon } from "@heroicons/react/24/outline";
-import { formatCurrency } from "@/lib/format";
-import { SETTINGS_FINANCIAL_HREF } from "@/app/(admin)/admin/_lib/adminSidebarNav";
+import type { ReactNode } from "react";
 import {
-  WORKFLOW_BH_MANAGE_PREFS,
+  BanknotesIcon,
+  CircleStackIcon,
+  DocumentTextIcon,
+  ShoppingBagIcon,
+  UserIcon,
+} from "@heroicons/react/24/outline";
+import { formatCurrency } from "@/lib/format";
+import {
   WORKFLOW_BH_PLAN_AFTER_TAX,
   WORKFLOW_BH_PLAN_CASH_ADJUSTED_NOTE,
   WORKFLOW_BH_PLAN_ESTIMATED_CASH_LIMIT,
-  WORKFLOW_BH_PLAN_OWNER_TARGET,
-  WORKFLOW_BH_PLAN_REINVEST_TARGET,
+  WORKFLOW_BH_PLAN_FLOW_OWNER_PAYOUT,
+  WORKFLOW_BH_PLAN_FLOW_REINVEST_TARGET,
+  WORKFLOW_BH_PLAN_FLOW_TAX_SET_ASIDE,
   WORKFLOW_BH_PLAN_STARTING_PROFIT,
-  WORKFLOW_BH_PLAN_TAX_TARGET,
-  WORKFLOW_BH_PLAN_WATERFALL_TITLE,
 } from "@/app/(admin)/admin/_lib/adminWorkflowCopy";
+import { WORKSPACE_ICON_WELL_SHELL } from "@/app/(admin)/admin/_lib/workspaceDesignTokens";
 import { workspaceMoneyTabular } from "@/app/(admin)/admin/_components/workspaceUi";
 import type { OwnerWeeklyPayoutDTO } from "@/src/lib/api/ownerSelfPay";
-
-function RunningRow({
-  label,
-  value,
-  variant = "line",
-  emphasize,
-}: {
-  label: string;
-  value: string;
-  variant?: "line" | "subtract" | "equals" | "note";
-  emphasize?: boolean;
-}) {
-  const prefix = variant === "subtract" ? "−" : variant === "equals" ? "=" : "";
-  const labelClass =
-    variant === "note"
-      ? "text-xs text-stone-500"
-      : variant === "equals" || emphasize
-        ? "font-medium text-stone-800"
-        : "text-stone-600";
-
-  if (variant === "note") {
-    return (
-      <div className="flex items-baseline justify-between gap-4 text-sm">
-        <span className={labelClass}>{label}</span>
-        <span
-          className={`shrink-0 font-semibold tabular-nums text-stone-700 ${workspaceMoneyTabular}`}
-        >
-          {value}
-        </span>
-      </div>
-    );
-  }
-
-  return (
-    <div className="flex items-baseline justify-between gap-4 text-sm">
-      <span className={labelClass}>
-        {prefix ? `${prefix} ` : ""}
-        {label}
-      </span>
-      <span
-        className={`shrink-0 font-semibold tabular-nums ${
-          emphasize ? "text-stone-900" : "text-stone-800"
-        } ${workspaceMoneyTabular}`}
-      >
-        {value}
-      </span>
-    </div>
-  );
-}
 
 function toNum(value: string): number {
   const n = Number(value);
   return Number.isFinite(n) ? n : 0;
+}
+
+const FLOW_ICON_WELL = {
+  profit: [WORKSPACE_ICON_WELL_SHELL, "bg-stone-100 text-stone-700"].join(" "),
+  tax: [WORKSPACE_ICON_WELL_SHELL, "bg-rose-100 text-rose-700"].join(" "),
+  afterTax: [WORKSPACE_ICON_WELL_SHELL, "bg-stone-100 text-stone-600"].join(
+    " ",
+  ),
+  reinvest: [WORKSPACE_ICON_WELL_SHELL, "bg-emerald-100 text-emerald-700"].join(
+    " ",
+  ),
+  owner: [WORKSPACE_ICON_WELL_SHELL, "bg-amber-100 text-amber-800"].join(" "),
+} as const;
+
+const FLOW_ICON_WELL_FINAL = [
+  WORKSPACE_ICON_WELL_SHELL,
+  "bg-amber-50 text-amber-900 ring-1 ring-amber-200/70",
+].join(" ");
+
+function FlowOperator({ symbol }: { symbol: "−" | "=" }) {
+  return (
+    <span
+      className="shrink-0 px-0.5 text-sm font-medium text-stone-400 sm:px-1"
+      aria-hidden
+    >
+      {symbol}
+    </span>
+  );
+}
+
+function FlowStep({
+  label,
+  amount,
+  iconWellClass,
+  icon,
+  finalResult = false,
+}: {
+  label: string;
+  amount: string;
+  iconWellClass: string;
+  icon: ReactNode;
+  finalResult?: boolean;
+}) {
+  return (
+    <div
+      className={`flex shrink-0 flex-col items-center gap-1 text-center sm:gap-1.5 ${
+        finalResult
+          ? "min-w-[5.75rem] sm:min-w-[6.75rem]"
+          : "min-w-[5.25rem] sm:min-w-[6.25rem]"
+      }`}
+    >
+      <span className={iconWellClass} aria-hidden>
+        {icon}
+      </span>
+      <span
+        className={`leading-tight ${finalResult ? "text-xs font-medium text-amber-900/80" : "text-[11px] text-stone-500 sm:text-xs"}`}
+      >
+        {label}
+      </span>
+      <span
+        className={`tabular-nums ${workspaceMoneyTabular} ${
+          finalResult
+            ? "text-base font-bold text-amber-950"
+            : "text-sm font-semibold text-stone-800"
+        }`}
+      >
+        {amount}
+      </span>
+    </div>
+  );
 }
 
 export function PeriodPlanWaterfall({
@@ -84,67 +109,67 @@ export function PeriodPlanWaterfall({
       ? toNum(payoutDetail.safeOwnerDraw)
       : null;
 
+  const iconClass = "h-5 w-5";
+
   return (
-    <details className="group rounded-md border border-stone-200/80 bg-stone-50/50">
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2.5 text-sm font-medium text-stone-800 hover:bg-stone-50/80 [&::-webkit-details-marker]:hidden">
-        <span>{WORKFLOW_BH_PLAN_WATERFALL_TITLE}</span>
-        <ChevronDownIcon
-          className="h-4 w-4 shrink-0 text-stone-500 transition-transform duration-200 group-open:rotate-180"
-          aria-hidden
-        />
-      </summary>
-      <div className="space-y-1.5 border-t border-stone-200/80 px-3 py-3">
-        <RunningRow
-          label={WORKFLOW_BH_PLAN_STARTING_PROFIT}
-          value={formatCurrency(toNum(payoutDetail.closedShowProfit))}
-        />
-        <RunningRow
-          variant="subtract"
-          label={WORKFLOW_BH_PLAN_TAX_TARGET}
-          value={formatCurrency(toNum(payoutDetail.taxReserve))}
-        />
-        <RunningRow
-          variant="equals"
-          label={WORKFLOW_BH_PLAN_AFTER_TAX}
-          value={formatCurrency(toNum(payoutDetail.afterTax))}
-        />
-        <RunningRow
-          variant="subtract"
-          label={WORKFLOW_BH_PLAN_REINVEST_TARGET}
-          value={formatCurrency(toNum(payoutDetail.reinvestmentReserve))}
-        />
-        {cashCapApplied && cashLimit != null ? (
-          <>
-            <RunningRow
-              variant="note"
-              label={WORKFLOW_BH_PLAN_ESTIMATED_CASH_LIMIT}
-              value={formatCurrency(cashLimit)}
-            />
-            <p className="text-xs leading-relaxed text-stone-500">
-              {WORKFLOW_BH_PLAN_CASH_ADJUSTED_NOTE}
-            </p>
-            <RunningRow
-              variant="equals"
-              emphasize
-              label={WORKFLOW_BH_PLAN_OWNER_TARGET}
-              value={formatCurrency(allowed)}
-            />
-          </>
-        ) : (
-          <RunningRow
-            variant="equals"
-            emphasize
-            label={WORKFLOW_BH_PLAN_OWNER_TARGET}
-            value={formatCurrency(allowed)}
+    <div className="w-full">
+      <div className="overflow-x-auto pb-0.5">
+        <div className="flex min-w-max items-center justify-start gap-1 sm:gap-2">
+          <FlowStep
+            label={WORKFLOW_BH_PLAN_STARTING_PROFIT}
+            amount={formatCurrency(toNum(payoutDetail.closedShowProfit))}
+            iconWellClass={FLOW_ICON_WELL.profit}
+            icon={<BanknotesIcon className={iconClass} aria-hidden />}
           />
-        )}
-        <Link
-          href={SETTINGS_FINANCIAL_HREF}
-          className="inline-block pt-1 text-xs font-medium text-stone-700 underline-offset-2 hover:text-stone-900 hover:underline"
-        >
-          {WORKFLOW_BH_MANAGE_PREFS}
-        </Link>
+          <FlowOperator symbol="−" />
+          <FlowStep
+            label={WORKFLOW_BH_PLAN_FLOW_TAX_SET_ASIDE}
+            amount={formatCurrency(toNum(payoutDetail.taxReserve))}
+            iconWellClass={FLOW_ICON_WELL.tax}
+            icon={<CircleStackIcon className={iconClass} aria-hidden />}
+          />
+          <FlowOperator symbol="=" />
+          <FlowStep
+            label={WORKFLOW_BH_PLAN_AFTER_TAX}
+            amount={formatCurrency(toNum(payoutDetail.afterTax))}
+            iconWellClass={FLOW_ICON_WELL.afterTax}
+            icon={<DocumentTextIcon className={iconClass} aria-hidden />}
+          />
+          <FlowOperator symbol="−" />
+          <FlowStep
+            label={WORKFLOW_BH_PLAN_FLOW_REINVEST_TARGET}
+            amount={formatCurrency(toNum(payoutDetail.reinvestmentReserve))}
+            iconWellClass={FLOW_ICON_WELL.reinvest}
+            icon={<ShoppingBagIcon className={iconClass} aria-hidden />}
+          />
+          <FlowOperator symbol="=" />
+          <FlowStep
+            label={WORKFLOW_BH_PLAN_FLOW_OWNER_PAYOUT}
+            amount={formatCurrency(allowed)}
+            iconWellClass={FLOW_ICON_WELL_FINAL}
+            icon={<UserIcon className={iconClass} aria-hidden />}
+            finalResult
+          />
+        </div>
       </div>
-    </details>
+
+      {cashCapApplied && cashLimit != null ? (
+        <div className="mt-2.5 space-y-1 border-t border-stone-200/30 pt-2.5 text-sm">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+            <span className="text-xs text-stone-500">
+              {WORKFLOW_BH_PLAN_ESTIMATED_CASH_LIMIT}
+            </span>
+            <span
+              className={`font-semibold tabular-nums text-stone-700 ${workspaceMoneyTabular}`}
+            >
+              {formatCurrency(cashLimit)}
+            </span>
+          </div>
+          <p className="text-xs leading-relaxed text-stone-500">
+            {WORKFLOW_BH_PLAN_CASH_ADJUSTED_NOTE}
+          </p>
+        </div>
+      ) : null}
+    </div>
   );
 }

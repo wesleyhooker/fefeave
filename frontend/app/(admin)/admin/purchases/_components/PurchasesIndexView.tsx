@@ -5,6 +5,10 @@ import { workflowPurchasesFeedTitle } from "@/app/(admin)/admin/_lib/adminWorkfl
 import { workspaceShowsCurrentPeriodListSurface } from "@/app/(admin)/admin/_lib/workspaceThisWeekSurface";
 import { WorkspaceInlineError } from "@/app/(admin)/admin/_components/WorkspaceInlineError";
 import {
+  PurchasesFeedListSkeleton,
+  PurchasesHeroSkeleton,
+} from "@/app/(admin)/admin/_components/AdminPageSkeletons";
+import {
   fetchBusinessExpenses,
   fetchBusinessExpensesTotal,
 } from "@/src/lib/api/business-expenses";
@@ -186,7 +190,9 @@ export function PurchasesIndexView({
 
   return (
     <>
-      {heroSummary != null ? (
+      {loading ? (
+        <PurchasesHeroSkeleton />
+      ) : heroSummary != null ? (
         <PurchasesHeroCard summary={heroSummary} days={days} />
       ) : null}
 
@@ -224,9 +230,7 @@ export function PurchasesIndexView({
 
           <div className={workspaceShowsCurrentPeriodListSurface}>
             {loading ? (
-              <div className="px-4 py-8 text-sm text-admin-inkMuted sm:px-5">
-                Loading…
-              </div>
+              <PurchasesFeedListSkeleton />
             ) : error ? (
               <WorkspaceInlineError
                 title="Could not load purchases."

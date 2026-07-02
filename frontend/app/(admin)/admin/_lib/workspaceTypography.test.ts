@@ -48,7 +48,7 @@ test('top-level pages use shared typography tokens', () => {
     '../shows/_components/ShowsPastWeeksSection.tsx',
     '../balances/VendorsHeroMetricsCard.tsx',
     '../purchases/_components/PurchasesHeroCard.tsx',
-    '../business-health/BusinessHealthSummaryCard.tsx',
+    '../business-health/_components/BusinessHealthHeroCard.tsx',
     '../_components/workspace/WorkspacePageHeader.tsx',
   ];
 

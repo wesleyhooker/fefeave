@@ -14,6 +14,7 @@ import {
 } from "@/app/(admin)/admin/_components/AdminWorkspacePageLayout";
 import { WorkspaceEmptyState } from "@/app/(admin)/admin/_components/WorkspaceEmptyState";
 import { WorkspaceInlineError } from "@/app/(admin)/admin/_components/WorkspaceInlineError";
+import { SettingsAccountsContentSkeleton } from "@/app/(admin)/admin/_components/AdminPageSkeletons";
 import { WorkspaceNativeSelect } from "@/app/(admin)/admin/_components/WorkspaceNativeSelect";
 import { WorkspacePageWithRightPanel } from "@/app/(admin)/admin/_components/WorkspacePageWithRightPanel";
 import { WorkspaceRowChevron } from "@/app/(admin)/admin/_components/WorkspaceRowChevron";
@@ -200,13 +201,7 @@ export default function AccountsPage() {
               </Link>
             </p>
           </div>
-          {loading ? (
-            <p
-              className={`${workspaceCard} px-4 py-8 text-center text-sm text-gray-500`}
-            >
-              Loading accounts…
-            </p>
-          ) : null}
+          {loading ? <SettingsAccountsContentSkeleton /> : null}
           {error ? (
             <WorkspaceInlineError
               title="Could not load accounts"

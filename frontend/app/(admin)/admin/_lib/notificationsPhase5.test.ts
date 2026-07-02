@@ -17,6 +17,10 @@ describe('notifications phase 5 bell dropdown', () => {
     ),
     'utf8',
   );
+  const ui = readFileSync(
+    new URL('../_components/workspaceUi.ts', import.meta.url),
+    'utf8',
+  );
 
   it('WorkspaceHeaderChrome no longer links to dashboard attention anchor', () => {
     assert.doesNotMatch(chrome, /\/admin\/dashboard#attention/);
@@ -30,6 +34,20 @@ describe('notifications phase 5 bell dropdown', () => {
     assert.match(menu, /aria-expanded/);
     assert.match(menu, /aria-haspopup/);
     assert.match(menu, /aria-controls/);
+  });
+
+  it('notification dropdown portals to document.body above page overlays', () => {
+    assert.match(menu, /createPortal/);
+    assert.match(menu, /document\.body/);
+    assert.match(menu, /useWorkspaceChromeDropdownPosition/);
+    assert.match(menu, /workspaceChromeDropdownLayer/);
+    assert.match(ui, /workspaceChromeDropdownLayer = 'z-\[95\]'/);
+    assert.doesNotMatch(menu, /absolute right-0 top-full z-50/);
+  });
+
+  it('click-outside includes portaled menu node', () => {
+    assert.match(menu, /menuRef\.current\?\.contains\(target\)/);
+    assert.match(menu, /triggerRef\.current\?\.contains\(target\)/);
   });
 
   it('unread count drives numeric badge only', () => {
@@ -62,8 +80,8 @@ describe('notifications phase 5 bell dropdown', () => {
     assert.match(menu, /Mark all read/);
   });
 
-  it('opening dropdown refreshes notification list', () => {
-    assert.match(menu, /refreshList/);
+  it('opening dropdown refreshes unread count and list', () => {
+    assert.match(menu, /void refresh\(\)/);
   });
 
   it('empty states render without crashing header', () => {

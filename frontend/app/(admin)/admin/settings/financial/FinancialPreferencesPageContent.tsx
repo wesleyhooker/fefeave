@@ -12,6 +12,7 @@ import {
   AdminWorkspacePageLayout,
 } from "@/app/(admin)/admin/_components/AdminWorkspacePageLayout";
 import { WorkspaceInlineError } from "@/app/(admin)/admin/_components/WorkspaceInlineError";
+import { SettingsFinancialContentSkeleton } from "@/app/(admin)/admin/_components/AdminPageSkeletons";
 import {
   RECOMMENDED_STRATEGY_TYPE,
   STRATEGY_CASH_BUFFER_HELPER,
@@ -225,7 +226,7 @@ export default function AdminStrategyPage() {
       }
     >
       {loading ? (
-        <div className="text-sm text-gray-500">Loading…</div>
+        <SettingsFinancialContentSkeleton />
       ) : error ? (
         <WorkspaceInlineError
           title="Could not load strategy settings."

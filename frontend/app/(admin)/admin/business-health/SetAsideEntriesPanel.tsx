@@ -32,10 +32,13 @@ function rowLabel(type: StrategyAllocationType): string {
 export function SetAsideEntriesPanel({
   entries,
   filterType,
+  hideEmptyMessage = false,
   onChanged,
 }: {
   entries: StrategyAllocationEntryDTO[];
   filterType?: StrategyAllocationType;
+  /** When true and there are no visible entries, render nothing (empty copy shown elsewhere). */
+  hideEmptyMessage?: boolean;
   onChanged?: () => void;
 }) {
   const [voidId, setVoidId] = useState<string | null>(null);
@@ -60,6 +63,9 @@ export function SetAsideEntriesPanel({
   }
 
   if (visible.length === 0) {
+    if (hideEmptyMessage) {
+      return null;
+    }
     return (
       <p className="text-sm text-stone-600">
         {WORKFLOW_BH_SET_ASIDE_ENTRIES_EMPTY}

@@ -218,18 +218,34 @@ export const WORKFLOW_DASHBOARD_OWNER_PAYOUT_LABEL = 'Owner payout';
 
 export const WORKFLOW_BUSINESS_HEALTH_TITLE = 'Business Health';
 export const WORKFLOW_BUSINESS_HEALTH_SUBTITLE =
-  'See where your business stands, track targets vs recorded set-asides and owner payout, and act on what is left this period.';
+  'Track cash, set-asides, and owner payout for the current period.';
 
-export const WORKFLOW_BH_CASH_POSITION_HEADING = 'Cash position';
+export const WORKFLOW_BH_CASH_CHECK_IN_HEADING = 'Cash Check-In';
+/** @deprecated Use {@link WORKFLOW_BH_CASH_CHECK_IN_HEADING}. */
+export const WORKFLOW_BH_CASH_POSITION_HEADING =
+  WORKFLOW_BH_CASH_CHECK_IN_HEADING;
 export const WORKFLOW_BH_ESTIMATED_CASH_LABEL = 'Estimated cash';
-export const WORKFLOW_BH_SNAPSHOT_ANCHOR_LABEL = 'Last reconciled snapshot';
+export const WORKFLOW_BH_LAST_CASH_CHECK_IN_LABEL = 'Last cash check-in';
+export const WORKFLOW_BH_CASH_FLOW_HEADING = 'Since your last cash check-in';
+export const WORKFLOW_BH_MONEY_IN_LABEL = 'Money in';
+export const WORKFLOW_BH_MONEY_OUT_LABEL = 'Money out';
+export const WORKFLOW_BH_MONEY_IN_SINCE_CHECK_IN_LABEL = 'Money in since then';
+export const WORKFLOW_BH_MONEY_OUT_SINCE_CHECK_IN_LABEL =
+  'Money out since then';
+/** @deprecated Use {@link WORKFLOW_BH_LAST_CASH_CHECK_IN_LABEL}. */
+export const WORKFLOW_BH_SNAPSHOT_ANCHOR_LABEL =
+  WORKFLOW_BH_LAST_CASH_CHECK_IN_LABEL;
 export const WORKFLOW_BH_INFLOWS_LABEL = 'Inflows since snapshot';
 export const WORKFLOW_BH_OUTFLOWS_LABEL = 'Outflows since snapshot';
 export const WORKFLOW_BH_UPDATE_SNAPSHOT = 'Update cash snapshot';
 export const WORKFLOW_BH_VIEW_LEDGER = 'View in ledger';
 export const WORKFLOW_BH_SNAPSHOT_UNAVAILABLE =
-  'Add a cash snapshot to unlock recommendations.';
+  'Add a cash check-in to verify estimated cash for this period.';
 export const WORKFLOW_BH_THIS_PERIOD_PLAN_HEADING = 'This Period Plan';
+export const WORKFLOW_BH_PERIOD_PLAN_STRATEGY_SUFFIX = 'Strategy';
+export const WORKFLOW_BH_PERIOD_PLAN_NO_TARGETS_NOTE =
+  "Close a show to see this period's targets.";
+export const WORKFLOW_BH_PERIOD_PLAN_PREFERENCES_LINK = 'Financial preferences';
 /** @deprecated Use {@link WORKFLOW_BH_THIS_PERIOD_PLAN_HEADING}. */
 export const WORKFLOW_BH_EXECUTION_TRACKING_HEADING =
   WORKFLOW_BH_THIS_PERIOD_PLAN_HEADING;
@@ -242,10 +258,23 @@ export const WORKFLOW_BH_PLAN_TAX_TARGET = 'Tax Set Aside target';
 export const WORKFLOW_BH_PLAN_AFTER_TAX = 'After tax';
 export const WORKFLOW_BH_PLAN_REINVEST_TARGET = 'Reinvestment target';
 export const WORKFLOW_BH_PLAN_OWNER_TARGET = 'Owner Payout allowed';
+/** Shorter labels for the always-visible period plan allocation flow. */
+export const WORKFLOW_BH_PLAN_FLOW_TAX_SET_ASIDE = 'Tax set aside';
+export const WORKFLOW_BH_PLAN_FLOW_REINVEST_TARGET = 'Reinvestment target';
+export const WORKFLOW_BH_PLAN_FLOW_OWNER_PAYOUT = 'Owner payout allowed';
 export const WORKFLOW_BH_PLAN_ESTIMATED_CASH_LIMIT = 'Estimated cash limit';
 export const WORKFLOW_BH_PLAN_CASH_ADJUSTED_NOTE =
   'Estimated cash lowers Owner Payout this period.';
 export const WORKFLOW_BH_VIEW_THIS_PERIOD_PLAN = 'View this period plan';
+export const WORKFLOW_BH_HERO_HEADING = "This week's money plan.";
+export const WORKFLOW_BH_HERO_BODY =
+  "See what's ready to save, reinvest, and take home.";
+export const WORKFLOW_BH_HERO_ADJUST_PLAN = 'Adjust plan';
+export const WORKFLOW_BH_HERO_CLOSED_PROFIT_LABEL = 'Closed profit';
+export const WORKFLOW_BH_HERO_REMAINING_LABEL = 'Remaining to execute';
+/** @deprecated Strategy is shown on This Period Plan, not the hero. */
+export const WORKFLOW_BH_HERO_STRATEGY_LABEL = 'Strategy';
+export const WORKFLOW_BH_SNAPSHOT_PANEL_TITLE = 'Update cash snapshot';
 export const WORKFLOW_BH_RECORD_OWNER_PAYOUT_PANEL_TITLE =
   'Record owner payout';
 export const WORKFLOW_BH_RECORD_OWNER_PAYOUT_AMOUNT_LABEL = 'Amount';
@@ -256,14 +285,22 @@ export const WORKFLOW_BH_RECORD_OWNER_PAYOUT_REVIEW_NOTE =
   'Review the amount before saving. The server records the full remaining Owner Payout for this period.';
 export const WORKFLOW_BH_EXECUTION_UNAVAILABLE =
   'Close shows this week to see tax, reinvestment, and owner payout targets.';
+export const WORKFLOW_BH_COL_PLAN_ITEM = 'Plan item';
 export const WORKFLOW_BH_COL_RECORDED = 'Recorded';
 export const WORKFLOW_BH_COL_REMAINING = 'Remaining';
+export const WORKFLOW_BH_COL_PROGRESS = 'Progress';
 export const WORKFLOW_BH_COL_ACTION = 'Action';
 export const WORKFLOW_BH_ROW_TAX_SET_ASIDE = 'Tax Set Aside';
 export const WORKFLOW_BH_ROW_REINVESTMENT = 'Reinvestment';
 export const WORKFLOW_BH_ROW_OWNER_PAYOUT = 'Owner Payout';
+export const WORKFLOW_BH_ROW_TAX_SET_ASIDE_SUBTITLE = 'Set aside for taxes';
+export const WORKFLOW_BH_ROW_REINVESTMENT_SUBTITLE =
+  'Inventory & business growth';
+export const WORKFLOW_BH_ROW_OWNER_PAYOUT_SUBTITLE = 'Pay yourself';
 export const WORKFLOW_BH_RECORD_TAX_SET_ASIDE = 'Record tax set aside';
 export const WORKFLOW_BH_RECORD_REINVESTMENT = 'Record reinvestment';
+/** Generic row record action on This Period Plan (row name supplies context). */
+export const WORKFLOW_BH_RECORD_PLAN_ITEM = 'Record';
 export const WORKFLOW_BH_VIEW_LEDGER_ROW = 'View in ledger';
 export const WORKFLOW_BH_VIEW_PAYOUT_HISTORY = 'View payout history';
 export const WORKFLOW_BH_SUMMARY_HEADING = 'This period at a glance';
@@ -348,7 +385,8 @@ export const WORKFLOW_BH_ESTIMATED_CASH_EXPLAINER_TITLE =
 export const WORKFLOW_BH_SNAPSHOT_START_LABEL = 'Starting cash snapshot';
 export const WORKFLOW_BH_LEDGER_INFLOWS_LINK = 'View inflows in ledger →';
 export const WORKFLOW_BH_LEDGER_OUTFLOWS_LINK = 'View outflows in ledger →';
-export const WORKFLOW_BH_MANAGE_PREFS = 'Manage Financial Preferences →';
+export const WORKFLOW_BH_MANAGE_PREFS = 'Manage Financial Preferences';
+export const WORKFLOW_BH_FINANCIAL_PREFERENCES = 'Financial Preferences';
 export const WORKFLOW_BH_LINK_INVENTORY = 'View inventory purchases →';
 export const WORKFLOW_BH_LINK_EXPENSES = 'View business expenses →';
 export const WORKFLOW_BH_LINK_VENDORS = 'View vendors →';
@@ -371,6 +409,9 @@ export const WORKFLOW_DASHBOARD_VIEW_SHOWS = 'View shows';
 
 /** Sidebar identity — single line under wordmark (reseller workspace shell). */
 export const WORKFLOW_SIDEBAR_RESELLER_WORKSPACE = 'Reseller Workspace';
+
+/** Header profile menu — public marketing site exit. */
+export const WORKFLOW_CHROME_RETURN_TO_WEBSITE = 'Return to website';
 
 export const WORKFLOW_DASHBOARD_PERFECT_WEEK_CALM =
   'All caught up for now — nothing needs your attention.';

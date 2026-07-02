@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { VENDORS_HREF } from "../../_lib/adminSidebarNav";
-import { BalancesPageSkeleton } from "../../_components/AdminPageSkeletons";
+import { SettingsAccountsPageSkeleton } from "../../_components/AdminPageSkeletons";
 import AccountsSettingsPageContent from "./AccountsSettingsPageContent";
 
 export default async function AdminSettingsAccountsPage({
@@ -15,7 +15,7 @@ export default async function AdminSettingsAccountsPage({
   }
 
   return (
-    <Suspense fallback={<BalancesPageSkeleton />}>
+    <Suspense fallback={<SettingsAccountsPageSkeleton />}>
       <AccountsSettingsPageContent />
     </Suspense>
   );

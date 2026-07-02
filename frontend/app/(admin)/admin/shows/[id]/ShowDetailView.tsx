@@ -14,6 +14,7 @@ import {
 import { showClosedSuccessHref } from "@/app/(admin)/admin/_lib/showRoutes";
 import { dispatchWorkspaceInvalidate } from "@/lib/workspaceInvalidate";
 import { AdminWorkspacePageLayout } from "@/app/(admin)/admin/_components/AdminWorkspacePageLayout";
+import { ShowDetailPageSkeleton } from "@/app/(admin)/admin/_components/AdminPageSkeletons";
 import { ShowDetailBackLink } from "./_components/ShowDetailBackLink";
 import { WorkspaceConfirmDialog } from "@/app/(admin)/admin/_components/WorkspaceConfirmDialog";
 import { WorkspaceInlineError } from "@/app/(admin)/admin/_components/WorkspaceInlineError";
@@ -847,7 +848,7 @@ export function ShowDetailView({ id }: { id: string }) {
         containerTier="full"
         pageHeader={showDetailPageHeader}
       >
-        <p className="text-sm text-admin-inkMuted">Loading show details…</p>
+        <ShowDetailPageSkeleton />
       </AdminWorkspacePageLayout>
     );
   }

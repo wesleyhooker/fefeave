@@ -28,7 +28,7 @@ type WorkspaceNotificationsContextValue = {
   unreadError: string | null;
   listError: string | null;
   refresh: () => Promise<void>;
-  refreshList: () => Promise<void>;
+  refreshList: (options?: { forceFull?: boolean }) => Promise<void>;
   markRead: (id: string) => Promise<void>;
   markAllRead: (before?: string) => Promise<void>;
 };
@@ -120,17 +120,21 @@ export function WorkspaceNotificationsProvider({
     }
   }, []);
 
-  const refreshList = useCallback(async () => {
+  const refreshList = useCallback(async (options?: { forceFull?: boolean }) => {
     setListLoading(true);
     try {
-      const since = lastSyncedAtRef.current ?? undefined;
+      const since = options?.forceFull
+        ? undefined
+        : (lastSyncedAtRef.current ?? undefined);
       const result = await fetchNotifications({
         page: 1,
         limit: NOTIFICATIONS_BELL_LIST_LIMIT,
         since,
       });
 
-      if (since && result.items.length > 0) {
+      if (options?.forceFull || !since) {
+        setItems(result.items);
+      } else if (result.items.length > 0) {
         setItems((prev) => {
           const seen = new Set(result.items.map((item) => item.id));
           const merged = [
@@ -139,8 +143,6 @@ export function WorkspaceNotificationsProvider({
           ];
           return merged.slice(0, NOTIFICATIONS_BELL_LIST_LIMIT);
         });
-      } else if (!since || result.items.length > 0) {
-        setItems(result.items);
       }
 
       lastSyncedAtRef.current = new Date().toISOString();
@@ -171,9 +173,17 @@ export function WorkspaceNotificationsProvider({
   const markAllRead = useCallback(
     async (before?: string) => {
       await markAllNotificationsRead(before);
-      await refresh();
+      lastSyncedAtRef.current = null;
+      setUnreadCount(0);
+      setItems((prev) =>
+        prev.map((item) => (item.read ? item : { ...item, read: true })),
+      );
+      await Promise.all([
+        refreshUnreadCount(),
+        refreshList({ forceFull: true }),
+      ]);
     },
-    [refresh],
+    [refreshList, refreshUnreadCount],
   );
 
   const value = useMemo(

@@ -513,14 +513,14 @@ export default function AdminDashboardPage() {
 
   if (loading) {
     return (
-      <AdminWorkspacePageLayout containerTier="hub" pageHeader={pageHeader}>
+      <AdminWorkspacePageLayout containerTier="full" pageHeader={pageHeader}>
         <DashboardContentSkeleton />
       </AdminWorkspacePageLayout>
     );
   }
 
   return (
-    <AdminWorkspacePageLayout containerTier="hub" pageHeader={pageHeader}>
+    <AdminWorkspacePageLayout containerTier="full" pageHeader={pageHeader}>
       <WorkspaceGrid variant="stack">
         <WorkspaceGridItem span="full">
           <DashboardWeekHero
