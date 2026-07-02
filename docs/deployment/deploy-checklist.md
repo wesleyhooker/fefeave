@@ -40,7 +40,7 @@ DATABASE_URL='postgresql://...' npm run verify:migrations   # confirm clean
 
 ## Backend deploy (Lambda)
 
-GitHub Actions: **Backend Deploy (prod)** (`workflow_dispatch`).
+GitHub Actions: **Backend Deploy (prod)** (`workflow_dispatch` only — pushes to `main` run CI, not prod deploy).
 
 Required GitHub `prod` vars: `BACKEND_DEPLOY_ROLE_ARN`, `BACKEND_LAMBDA_FUNCTION_NAME`, `AWS_REGION`.
 
@@ -69,7 +69,7 @@ Workflow steps:
 
 ## Frontend deploy (OpenNext)
 
-GitHub Actions: **Frontend Deploy (prod)** (`workflow_dispatch`).
+GitHub Actions: **Frontend Deploy (prod)** (`workflow_dispatch` only — pushes to `main` run CI, not prod deploy).
 
 After backend is healthy:
 

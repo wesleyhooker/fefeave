@@ -49,11 +49,14 @@ jobs:
         run: npm ci
 
       - name: Verify migrations (optional)
-        if: ${{ secrets.DATABASE_URL != '' }}
         working-directory: backend
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: |
+          if [ -z "${DATABASE_URL:-}" ]; then
+            echo "Skipping migration verification (DATABASE_URL secret not set)."
+            exit 0
+          fi
           npm run verify:migrations
           echo "Migration verification passed."
 
