@@ -34,6 +34,7 @@ import { findCurrentWeekTransactions } from "./owner-draw/ownerWeekStatus";
 import { BusinessHealthContentSkeleton } from "../_components/AdminPageSkeletons";
 import { RecordCashSnapshotForm } from "./_components/RecordCashSnapshotForm";
 import { BusinessHealthHeroCard } from "./_components/BusinessHealthHeroCard";
+import { BusinessHealthSetupStrip } from "./_components/BusinessHealthSetupStrip";
 
 type BusinessHealthPanelKind = ExecutionPanelKind | "snapshot" | null;
 
@@ -224,6 +225,12 @@ export default function BusinessHealthPageContent() {
             reloadToken={reloadToken}
             onRequestSnapshotPanel={openSnapshotPanel}
           />
+
+          {weeklyPayout != null && weeklyPayout.completedShowCount === 0 ? (
+            <BusinessHealthSetupStrip
+              onRequestSnapshotPanel={openSnapshotPanel}
+            />
+          ) : null}
 
           <ExecutionTrackingSection
             weekStartYmd={weekBounds.startStr}

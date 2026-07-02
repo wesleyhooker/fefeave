@@ -48,6 +48,12 @@ export function showCloseOutHref(showId: string): string {
   return `${showDetailHref(showId)}${SHOW_CLOSE_OUT_HASH}`;
 }
 
+/** After create-show financials fail — show detail with recovery banner. */
+export function showFinancialsRecoveryHref(showId: string): string {
+  const params = new URLSearchParams({ financialsFailed: '1' });
+  return `${showDetailHref(showId)}?${params.toString()}${SHOW_CLOSE_OUT_HASH}`;
+}
+
 /** After close-out — Shows index with success feedback and optional row highlight. */
 export function showClosedSuccessHref(showId: string): string {
   const params = new URLSearchParams({ closed: '1', highlight: showId });

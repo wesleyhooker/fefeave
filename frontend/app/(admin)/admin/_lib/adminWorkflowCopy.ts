@@ -134,6 +134,17 @@ export const WORKFLOW_LOG_SHOW_PANEL_SUBTITLE =
   'Date, platform, and name — add payout on the show page when ready.';
 
 /** Short in-form reminder for the drawer variant (panel title carries the main context). */
+export const WORKFLOW_LOG_SHOW_FINANCIALS_FAILED_TITLE =
+  'Show created — payout not saved';
+
+export const WORKFLOW_LOG_SHOW_FINANCIALS_FAILED_BODY =
+  'Your show was logged, but payout and platform fee could not be saved. Set payout on this show before close-out.';
+
+export const WORKFLOW_BH_VOID_SET_ASIDE_ERROR_TITLE = 'Could not void entry';
+
+export const WORKFLOW_BH_VOID_OWNER_PAYOUT_ERROR_TITLE =
+  'Could not void payout';
+
 export const WORKFLOW_LOG_SHOW_FORM_DRAWER_NOTE =
   'Next: show page for vendor obligations, receipt, and close-out.';
 
@@ -415,6 +426,11 @@ export const WORKFLOW_CHROME_RETURN_TO_WEBSITE = 'Return to website';
 
 export const WORKFLOW_DASHBOARD_PERFECT_WEEK_CALM =
   'All caught up for now — nothing needs your attention.';
+
+export const WORKFLOW_DASHBOARD_FIRST_RUN_MESSAGE =
+  'Welcome — log your first show to start tracking profit, vendors, and your ledger.';
+
+export const WORKFLOW_DASHBOARD_FIRST_RUN_CTA = 'Log your first show';
 
 export const WORKFLOW_DASHBOARD_WORKSPACE_OVERVIEW_HEADING =
   'Workspace overview';
@@ -722,7 +738,28 @@ export const WORKFLOW_EMPTY_PAYMENTS_HINT =
 
 export const WORKFLOW_EMPTY_BALANCES_TITLE = 'No vendor balances yet.';
 export const WORKFLOW_EMPTY_BALANCES_HINT =
-  'Balances appear after you close a show with settlements.';
+  'Close a show with obligations to see balances here, or create a vendor now.';
+export const WORKFLOW_EMPTY_BALANCES_CTA_SHOWS = 'Go to Shows';
+
+export const WORKFLOW_LEDGER_EMPTY_TITLE = 'No financial activity yet.';
+export const WORKFLOW_LEDGER_EMPTY_BODY =
+  'Events appear when you close shows, record purchases, pay vendors, or add cash check-ins.';
+export const WORKFLOW_LEDGER_EMPTY_CTA_SHOWS = 'Go to Shows';
+export const WORKFLOW_LEDGER_EMPTY_CTA_PURCHASES = 'Record purchase';
+export const WORKFLOW_LEDGER_FILTER_EMPTY_TITLE =
+  'No events match these filters';
+export const WORKFLOW_LEDGER_FILTER_EMPTY_BODY =
+  'Try adjusting or clearing filters to see more activity.';
+export const WORKFLOW_LEDGER_FILTER_EMPTY_CLEAR = 'Clear filters';
+
+export const WORKFLOW_BH_SETUP_HEADING = 'Getting started';
+export const WORKFLOW_BH_SETUP_STEP_PREFERENCES = 'Set financial preferences';
+export const WORKFLOW_BH_SETUP_STEP_SHOW = 'Log and close a show';
+export const WORKFLOW_BH_SETUP_STEP_CASH = 'Add cash check-in';
+
+export const WORKFLOW_FINANCIAL_PREFERENCES_BH_HELPER =
+  'These settings drive your Business Health period plan.';
+export const WORKFLOW_FINANCIAL_PREFERENCES_BH_LINK = 'View Business Health';
 
 export const WORKFLOW_EMPTY_ACCOUNTS_WHOLESALER_TITLE =
   'No vendor accounts found.';

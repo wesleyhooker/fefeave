@@ -25,7 +25,14 @@ import {
   type StrategyType,
 } from "@/src/lib/constants/financial-strategy";
 import Link from "next/link";
-import { DASHBOARD_HREF } from "@/app/(admin)/admin/_lib/adminSidebarNav";
+import {
+  BUSINESS_HEALTH_HREF,
+  DASHBOARD_HREF,
+} from "@/app/(admin)/admin/_lib/adminSidebarNav";
+import {
+  WORKFLOW_FINANCIAL_PREFERENCES_BH_HELPER,
+  WORKFLOW_FINANCIAL_PREFERENCES_BH_LINK,
+} from "@/app/(admin)/admin/_lib/adminWorkflowCopy";
 import {
   workspaceActionCompleteMd,
   workspaceActionSecondarySm,
@@ -225,6 +232,18 @@ export default function AdminStrategyPage() {
         />
       }
     >
+      {!loading && !error ? (
+        <p className={`-mt-2 mb-6 text-sm ${workspaceFormLabelSecondary}`}>
+          {WORKFLOW_FINANCIAL_PREFERENCES_BH_HELPER}{" "}
+          <Link
+            href={BUSINESS_HEALTH_HREF}
+            className="font-medium text-admin-actionPrimary underline-offset-2 hover:underline"
+          >
+            {WORKFLOW_FINANCIAL_PREFERENCES_BH_LINK}
+          </Link>
+          .
+        </p>
+      ) : null}
       {loading ? (
         <SettingsFinancialContentSkeleton />
       ) : error ? (

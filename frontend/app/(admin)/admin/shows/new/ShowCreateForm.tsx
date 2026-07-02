@@ -25,6 +25,7 @@ import {
   WORKFLOW_LOG_SHOW_TRIGGER_LABEL,
 } from "@/app/(admin)/admin/_lib/adminWorkflowCopy";
 import { showCloseOutHref } from "@/app/(admin)/admin/_lib/showRoutes";
+import { showCreateFinancialsRecoveryTarget } from "@/app/(admin)/admin/shows/_lib/showCreateRecovery";
 import {
   DEFAULT_SHOW_PLATFORM,
   SHOW_PLATFORM_OPTIONS,
@@ -161,10 +162,16 @@ export function ShowCreateForm({
       });
 
       if (validation.payoutNum != null) {
-        await upsertShowFinancials(created.id, {
-          payout_after_fees_amount: validation.payoutNum,
-          platform_fee_amount: validation.platformFeeNum,
-        });
+        try {
+          await upsertShowFinancials(created.id, {
+            payout_after_fees_amount: validation.payoutNum,
+            platform_fee_amount: validation.platformFeeNum,
+          });
+        } catch (financialsErr) {
+          onCancel?.();
+          router.push(showCreateFinancialsRecoveryTarget(created.id));
+          return;
+        }
       }
 
       if (onSuccess != null) {

@@ -42,6 +42,7 @@ export function VendorsTableSection({
         sortDir={sortDir}
         onSortKeyChange={setSortKey}
         onSortDirChange={setSortDir}
+        onNewVendor={onNewVendor}
       />
     </>
   );

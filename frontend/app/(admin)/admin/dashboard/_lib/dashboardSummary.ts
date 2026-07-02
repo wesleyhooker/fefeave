@@ -1,5 +1,9 @@
 import { isDateInWeek } from '@/lib/weekRange';
-import { WORKFLOW_DASHBOARD_PERFECT_WEEK_CALM } from '@/app/(admin)/admin/_lib/adminWorkflowCopy';
+import {
+  WORKFLOW_DASHBOARD_FIRST_RUN_MESSAGE,
+  WORKFLOW_DASHBOARD_PERFECT_WEEK_CALM,
+} from '@/app/(admin)/admin/_lib/adminWorkflowCopy';
+import { SHOWS_HREF } from '@/app/(admin)/admin/_lib/adminSidebarNav';
 import {
   resolveDashboardAttentionHref,
   type ShowCloseOutCandidate,
@@ -9,7 +13,11 @@ import {
   parseBalanceAmount,
 } from '@/app/(admin)/admin/_lib/workspaceAttentionItems';
 
-export type DashboardHeroStatusBandKind = 'calm' | 'attention' | 'none';
+export type DashboardHeroStatusBandKind =
+  | 'calm'
+  | 'attention'
+  | 'welcome'
+  | 'none';
 
 export type BuildDashboardHeroSummaryInput = {
   shows: readonly ShowCloseOutCandidate[];
@@ -33,6 +41,8 @@ export type DashboardHeroSummary = {
   openShowsUnavailable: boolean;
   statusBand: DashboardHeroStatusBandKind;
   calmMessage: string | null;
+  welcomeMessage: string | null;
+  welcomeHref: string | null;
   attentionHint: string | null;
   attentionHref: string | null;
   fetchErrorTitle: string | null;
@@ -115,12 +125,20 @@ export function buildDashboardHeroSummary(
 
   const totalVendorBalance = input.totalVendorBalance;
   const vendorBalanceAmount = totalVendorBalance ?? 0;
+  const hasFetchError = fetchError != null || input.weekProfitError != null;
 
-  const statusBand = deriveDashboardHeroStatusBand({
-    openShowsCount: input.openShowsCount,
-    totalVendorBalance: vendorBalanceAmount,
-    hasFetchError: fetchError != null || input.weekProfitError != null,
-  });
+  let statusBand: DashboardHeroStatusBandKind;
+  if (hasFetchError) {
+    statusBand = 'none';
+  } else if (input.shows.length === 0) {
+    statusBand = 'welcome';
+  } else {
+    statusBand = deriveDashboardHeroStatusBand({
+      openShowsCount: input.openShowsCount,
+      totalVendorBalance: vendorBalanceAmount,
+      hasFetchError: false,
+    });
+  }
 
   return {
     weekProfitDisplay,
@@ -134,6 +152,9 @@ export function buildDashboardHeroSummary(
     statusBand,
     calmMessage:
       statusBand === 'calm' ? WORKFLOW_DASHBOARD_PERFECT_WEEK_CALM : null,
+    welcomeMessage:
+      statusBand === 'welcome' ? WORKFLOW_DASHBOARD_FIRST_RUN_MESSAGE : null,
+    welcomeHref: statusBand === 'welcome' ? SHOWS_HREF : null,
     attentionHint:
       statusBand === 'attention'
         ? buildDashboardAttentionHint({

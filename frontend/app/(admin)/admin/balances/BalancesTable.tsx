@@ -15,11 +15,14 @@ import {
 } from "@/app/(admin)/admin/_components/WorkspaceTableRow";
 import { getWorkspacePaymentStatus } from "@/app/(admin)/admin/_lib/workspacePaymentStatus";
 import { vendorDetailHref } from "@/app/(admin)/admin/_lib/vendorRoutes";
+import { SHOWS_HREF } from "@/app/(admin)/admin/_lib/adminSidebarNav";
 import {
+  WORKFLOW_EMPTY_BALANCES_CTA_SHOWS,
   WORKFLOW_EMPTY_BALANCES_HINT,
   WORKFLOW_EMPTY_BALANCES_TITLE,
   WORKFLOW_EMPTY_VENDORS_FILTERED_HINT,
   WORKFLOW_EMPTY_VENDORS_FILTERED_TITLE,
+  WORKFLOW_NEW_VENDOR_TRIGGER_LABEL,
   WORKFLOW_VENDORS_GROUP_NEEDS_PAYMENT_ALL_CURRENT,
   WORKFLOW_VENDORS_GROUP_NEEDS_PAYMENT_SUBTITLE,
   WORKFLOW_VENDORS_GROUP_UP_TO_DATE_SUBTITLE,
@@ -290,6 +293,7 @@ export function BalancesTable({
   sortDir,
   onSortKeyChange,
   onSortDirChange,
+  onNewVendor,
 }: {
   data: WholesalerBalanceRow[];
   accountStatusFilter: VendorsAccountStatusFilter;
@@ -298,6 +302,7 @@ export function BalancesTable({
   sortDir: "asc" | "desc";
   onSortKeyChange: (key: SortKey) => void;
   onSortDirChange: (dir: "asc" | "desc") => void;
+  onNewVendor?: () => void;
 }) {
   const [upToDateExpanded, setUpToDateExpanded] = useState(false);
 
@@ -371,6 +376,39 @@ export function BalancesTable({
       hint: WORKFLOW_EMPTY_BALANCES_HINT,
     };
   }, [data.length, search]);
+
+  const isTrueEmpty = data.length === 0;
+
+  function renderEmptyState(variant: "dashed" | "plain") {
+    if (isTrueEmpty && onNewVendor) {
+      return (
+        <WorkspaceEmptyState
+          variant={variant}
+          title={WORKFLOW_EMPTY_BALANCES_TITLE}
+          body={WORKFLOW_EMPTY_BALANCES_HINT}
+          primaryAction={{
+            label: WORKFLOW_NEW_VENDOR_TRIGGER_LABEL,
+            onClick: onNewVendor,
+          }}
+          secondaryAction={{
+            label: WORKFLOW_EMPTY_BALANCES_CTA_SHOWS,
+            href: SHOWS_HREF,
+          }}
+        />
+      );
+    }
+
+    return (
+      <WorkspaceEmptyState variant={variant} as="div">
+        <span className="block font-medium text-gray-600">
+          {emptyCopy.title}
+        </span>
+        <span className="mt-1 block text-xs text-gray-500">
+          {emptyCopy.hint}
+        </span>
+      </WorkspaceEmptyState>
+    );
+  }
 
   const handleSort = (key: SortKey) => {
     if (sortKey === key) {
@@ -460,14 +498,7 @@ export function BalancesTable({
       <div className="md:hidden">
         <div className="space-y-2.5 p-3 sm:p-4">
           {sorted.length === 0 ? (
-            <WorkspaceEmptyState variant="dashed" as="div">
-              <span className="block font-medium text-gray-600">
-                {emptyCopy.title}
-              </span>
-              <span className="mt-1 block text-xs text-gray-500">
-                {emptyCopy.hint}
-              </span>
-            </WorkspaceEmptyState>
+            renderEmptyState("dashed")
           ) : (
             <>
               {showNeedsPaymentBand ? (
@@ -610,14 +641,7 @@ export function BalancesTable({
             <tbody className="bg-white">
               <tr>
                 <td colSpan={7} className="px-4 py-10">
-                  <WorkspaceEmptyState variant="plain" as="div">
-                    <span className="block font-medium text-gray-600">
-                      {emptyCopy.title}
-                    </span>
-                    <span className="mt-1 block text-xs text-gray-500">
-                      {emptyCopy.hint}
-                    </span>
-                  </WorkspaceEmptyState>
+                  {renderEmptyState("plain")}
                 </td>
               </tr>
             </tbody>

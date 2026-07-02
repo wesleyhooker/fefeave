@@ -4,10 +4,12 @@ import Link from "next/link";
 import { useState } from "react";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { WorkspaceConfirmDialog } from "@/app/(admin)/admin/_components/WorkspaceConfirmDialog";
+import { WorkspaceInlineError } from "@/app/(admin)/admin/_components/WorkspaceInlineError";
 import {
   WORKFLOW_BH_SET_ASIDE_ENTRIES_EMPTY,
   WORKFLOW_BH_SET_ASIDE_ENTRIES_HEADING,
   WORKFLOW_BH_VOID_SET_ASIDE_CONFIRM,
+  WORKFLOW_BH_VOID_SET_ASIDE_ERROR_TITLE,
   WORKFLOW_BH_VOID_SET_ASIDE_DIALOG_DESC,
   WORKFLOW_BH_VOID_SET_ASIDE_DIALOG_TITLE,
   WORKFLOW_BH_VOID_SET_ASIDE_LABEL,
@@ -43,6 +45,7 @@ export function SetAsideEntriesPanel({
 }) {
   const [voidId, setVoidId] = useState<string | null>(null);
   const [mutating, setMutating] = useState(false);
+  const [voidError, setVoidError] = useState<string | null>(null);
 
   const visible = entries.filter((e) => {
     if (e.voidedAt) return false;
@@ -53,10 +56,14 @@ export function SetAsideEntriesPanel({
   async function confirmVoid() {
     if (!voidId) return;
     setMutating(true);
+    setVoidError(null);
     try {
       await voidStrategyAllocationEntry(voidId);
       setVoidId(null);
       onChanged?.();
+    } catch (err) {
+      setVoidError(err instanceof Error ? err.message : String(err));
+      throw err;
     } finally {
       setMutating(false);
     }
@@ -115,10 +122,20 @@ export function SetAsideEntriesPanel({
           </li>
         ))}
       </ul>
+      {voidError ? (
+        <WorkspaceInlineError
+          title={WORKFLOW_BH_VOID_SET_ASIDE_ERROR_TITLE}
+          message={voidError}
+          className="mt-3"
+        />
+      ) : null}
       <WorkspaceConfirmDialog
         open={voidId != null}
         onOpenChange={(open) => {
-          if (!open) setVoidId(null);
+          if (!open) {
+            setVoidId(null);
+            setVoidError(null);
+          }
         }}
         title={WORKFLOW_BH_VOID_SET_ASIDE_DIALOG_TITLE}
         description={WORKFLOW_BH_VOID_SET_ASIDE_DIALOG_DESC}

@@ -131,6 +131,7 @@ export {
 
 export {
   WorkspaceEmptyState,
+  type WorkspaceEmptyStateAction,
   type WorkspaceEmptyStateVariant,
 } from '@/app/(admin)/admin/_components/WorkspaceEmptyState';
 

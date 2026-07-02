@@ -50,6 +50,8 @@ import {
   workspaceTableCellMeta,
 } from "@/app/(admin)/admin/_components/workspaceUi";
 import { fetchWholesalerBalances } from "@/src/lib/api/wholesalers";
+import { LedgerActivityEmptyState } from "./_components/LedgerActivityEmptyState";
+import { resolveLedgerEmptyStateKind } from "./_lib/ledgerEmptyState";
 
 function amountLineClass(direction: string | null): string {
   if (direction === "INFLOW") return "text-emerald-700";
@@ -504,9 +506,23 @@ export default function FinancialActivityPage() {
                           padding={false}
                           className="px-4 py-6 sm:px-5"
                         >
-                          <p className="text-sm text-stone-500">
-                            No financial events match these filters yet.
-                          </p>
+                          {(() => {
+                            const emptyKind = resolveLedgerEmptyStateKind({
+                              stats,
+                              eventCount: events.length,
+                              loading,
+                            });
+                            return emptyKind ? (
+                              <LedgerActivityEmptyState
+                                kind={emptyKind}
+                                onClearFilters={clearFilters}
+                              />
+                            ) : (
+                              <p className="text-sm text-stone-500">
+                                No financial events match these filters yet.
+                              </p>
+                            );
+                          })()}
                         </WorkspaceCardBody>
                       ) : (
                         <ul className="mt-2 divide-y divide-stone-100">

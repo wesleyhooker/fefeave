@@ -613,6 +613,12 @@ export const WORKSPACE_ALERT_BAND_ATTENTION = [
   `${WORKSPACE_PAD_X} py-3.5 ${WORKSPACE_ALERT_BAND_TEXT} sm:mb-5`,
 ].join(' ');
 
+/** First-run / onboarding band — neutral clay; informational icon (not success). */
+export const WORKSPACE_ALERT_BAND_WELCOME = [
+  `${WORKSPACE_ALERT_BAND_NEUTRAL_SHELL} flex items-center gap-2.5`,
+  `${WORKSPACE_PAD_X} py-3.5 ${WORKSPACE_ALERT_BAND_TEXT} sm:mb-5`,
+].join(' ');
+
 /** Actionable alert band — full-row link; pairs with {@link WORKSPACE_ALERT_BAND_ATTENTION}. */
 export const WORKSPACE_ALERT_BAND_LINK =
   'cursor-pointer text-inherit no-underline outline-none transition-colors hover:bg-admin-surfaceHover/55 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-admin-actionPrimary/40';

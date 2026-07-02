@@ -165,6 +165,8 @@ export function DashboardWeekHero({
         <DashboardHeroStatusBand
           kind={summary.statusBand}
           calmMessage={summary.calmMessage}
+          welcomeMessage={summary.welcomeMessage}
+          welcomeHref={summary.welcomeHref}
           attentionHint={summary.attentionHint}
           attentionHref={summary.attentionHref}
         />

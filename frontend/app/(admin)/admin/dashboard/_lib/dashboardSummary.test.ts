@@ -86,10 +86,31 @@ test('buildDashboardAttentionHint composes open shows and vendor balance', () =>
   );
 });
 
-test('buildDashboardHeroSummary shows calm band when caught up', () => {
+test('buildDashboardHeroSummary shows welcome band when no shows logged', () => {
   const summary = buildDashboardHeroSummary(
     {
       shows: [],
+      weekProfit: null,
+      weekProfitError: null,
+      totalVendorBalance: 0,
+      balancesError: null,
+      showsError: null,
+      completedThisWeekCount: 0,
+      openShowsCount: 0,
+    },
+    formatCurrency,
+  );
+  assert.equal(summary.statusBand, 'welcome');
+  assert.match(summary.welcomeMessage ?? '', /log your first show/i);
+  assert.equal(summary.welcomeHref, '/admin/shows');
+  assert.equal(summary.calmMessage, null);
+  assert.equal(summary.attentionHint, null);
+});
+
+test('buildDashboardHeroSummary shows calm band when caught up', () => {
+  const summary = buildDashboardHeroSummary(
+    {
+      shows: [{ id: 'show-1', status: 'COMPLETED', show_date: '2026-06-10' }],
       weekProfit: 1100,
       weekProfitError: null,
       totalVendorBalance: 0,
@@ -102,6 +123,7 @@ test('buildDashboardHeroSummary shows calm band when caught up', () => {
   );
   assert.equal(summary.statusBand, 'calm');
   assert.match(summary.calmMessage ?? '', /All caught up/i);
+  assert.equal(summary.welcomeMessage, null);
   assert.equal(summary.attentionHint, null);
 });
 
@@ -135,7 +157,7 @@ test('buildDashboardHeroSummary shows attention hint when work remains', () => {
 test('buildDashboardHeroSummary attention href falls back to vendors when only balance owed', () => {
   const summary = buildDashboardHeroSummary(
     {
-      shows: [],
+      shows: [{ id: 'show-1', status: 'COMPLETED', show_date: '2026-06-10' }],
       weekProfit: 1100,
       weekProfitError: null,
       totalVendorBalance: 595,
@@ -146,6 +168,7 @@ test('buildDashboardHeroSummary attention href falls back to vendors when only b
     },
     formatCurrency,
   );
+  assert.equal(summary.statusBand, 'attention');
   assert.equal(summary.attentionHref, '/admin/vendors');
 });
 

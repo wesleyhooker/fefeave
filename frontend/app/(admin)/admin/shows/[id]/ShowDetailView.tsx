@@ -2,16 +2,21 @@
 
 import { PencilSquareIcon } from "@heroicons/react/24/outline";
 
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   WORKFLOW_SHOW_DETAIL_ADJUST_PAYOUT_LABEL,
+  WORKFLOW_LOG_SHOW_FINANCIALS_FAILED_BODY,
+  WORKFLOW_LOG_SHOW_FINANCIALS_FAILED_TITLE,
   WORKFLOW_SHOW_FINANCES_SAVE_THEN_RETRY,
   WORKFLOW_SHOW_FINANCES_SET_PAYOUT_FIRST,
   WORKFLOW_SHOW_VENDOR_OBLIGATIONS_HEADING,
   WORKFLOW_SHOW_VENDOR_OBLIGATIONS_HINT,
 } from "@/app/(admin)/admin/_lib/adminWorkflowCopy";
-import { showClosedSuccessHref } from "@/app/(admin)/admin/_lib/showRoutes";
+import {
+  showClosedSuccessHref,
+  showCloseOutHref,
+} from "@/app/(admin)/admin/_lib/showRoutes";
 import { dispatchWorkspaceInvalidate } from "@/lib/workspaceInvalidate";
 import { AdminWorkspacePageLayout } from "@/app/(admin)/admin/_components/AdminWorkspacePageLayout";
 import { ShowDetailPageSkeleton } from "@/app/(admin)/admin/_components/AdminPageSkeletons";
@@ -197,6 +202,9 @@ function sumPercentRatesFromSettlements(
 
 export function ShowDetailView({ id }: { id: string }) {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const [showFinancialsRecoveryBanner, setShowFinancialsRecoveryBanner] =
+    useState(false);
   const [showName, setShowName] = useState("");
   const [showDate, setShowDate] = useState("");
   const [platform, setPlatform] = useState<ShowPlatform | "">("");
@@ -261,6 +269,12 @@ export function ShowDetailView({ id }: { id: string }) {
   const [breakdownFlash, setBreakdownFlash] = useState<
     "payout" | "settlements" | null
   >(null);
+
+  useEffect(() => {
+    if (searchParams.get("financialsFailed") !== "1") return;
+    setShowFinancialsRecoveryBanner(true);
+    router.replace(showCloseOutHref(id), { scroll: false });
+  }, [searchParams, id, router]);
 
   useEffect(() => {
     let cancelled = false;
@@ -875,6 +889,12 @@ export function ShowDetailView({ id }: { id: string }) {
         pageHeader={showDetailPageHeader}
       >
         <div className={SHOW_DETAIL_PAGE_STACK}>
+          {showFinancialsRecoveryBanner ? (
+            <WorkspaceInlineError
+              title={WORKFLOW_LOG_SHOW_FINANCIALS_FAILED_TITLE}
+              message={WORKFLOW_LOG_SHOW_FINANCIALS_FAILED_BODY}
+            />
+          ) : null}
           <ShowDetailHeroCard
             showName={displayShowName}
             status={isClosed ? "COMPLETED" : "ACTIVE"}

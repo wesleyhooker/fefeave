@@ -48,6 +48,7 @@ import {
   WORKFLOW_BH_VOID_OWNER_PAYOUT_CONFIRM,
   WORKFLOW_BH_VOID_OWNER_PAYOUT_DIALOG_DESC,
   WORKFLOW_BH_VOID_OWNER_PAYOUT_DIALOG_TITLE,
+  WORKFLOW_BH_VOID_OWNER_PAYOUT_ERROR_TITLE,
   WORKFLOW_BH_VOID_OWNER_PAYOUT_LABEL,
   WORKFLOW_OWNER_USING_STRATEGY_PREFIX,
   WORKFLOW_OWNER_USING_STRATEGY_SUFFIX,
@@ -392,6 +393,7 @@ export function ExecutionTrackingSection({
   > | null>(null);
   const [voidOwnerOpen, setVoidOwnerOpen] = useState(false);
   const [voidingOwner, setVoidingOwner] = useState(false);
+  const [voidOwnerError, setVoidOwnerError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -423,11 +425,15 @@ export function ExecutionTrackingSection({
 
   const confirmVoidOwner = useCallback(async () => {
     setVoidingOwner(true);
+    setVoidOwnerError(null);
     try {
       await voidOwnerSelfPayWeek(weekStartYmd);
       setVoidOwnerOpen(false);
       onPayoutChanged?.();
       await load();
+    } catch (e) {
+      setVoidOwnerError(e instanceof Error ? e.message : String(e));
+      throw e;
     } finally {
       setVoidingOwner(false);
     }
@@ -756,9 +762,20 @@ export function ExecutionTrackingSection({
         )}
       </WorkspaceCardBody>
 
+      {voidOwnerError ? (
+        <WorkspaceInlineError
+          title={WORKFLOW_BH_VOID_OWNER_PAYOUT_ERROR_TITLE}
+          message={voidOwnerError}
+          className="mx-4 mb-4 sm:mx-5"
+        />
+      ) : null}
+
       <WorkspaceConfirmDialog
         open={voidOwnerOpen}
-        onOpenChange={setVoidOwnerOpen}
+        onOpenChange={(open) => {
+          setVoidOwnerOpen(open);
+          if (!open) setVoidOwnerError(null);
+        }}
         title={WORKFLOW_BH_VOID_OWNER_PAYOUT_DIALOG_TITLE}
         description={WORKFLOW_BH_VOID_OWNER_PAYOUT_DIALOG_DESC}
         confirmLabel={WORKFLOW_BH_VOID_OWNER_PAYOUT_CONFIRM}
