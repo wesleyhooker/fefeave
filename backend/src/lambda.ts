@@ -8,11 +8,25 @@
 import type { APIGatewayProxyEventV2, Context } from 'aws-lambda';
 import awsLambdaFastify from '@fastify/aws-lambda';
 import { buildApp } from './index';
+import { getDatabaseUrl } from './config/env';
+import { getPool } from './db';
 
 /** Promise-style API Gateway handler (v2 overload of @fastify/aws-lambda). */
 type LambdaProxy = (event: APIGatewayProxyEventV2, context: Context) => Promise<unknown>;
 
 let proxy: LambdaProxy | undefined;
+
+async function warmDatabaseConnection(): Promise<void> {
+  if (!getDatabaseUrl()) {
+    return;
+  }
+
+  try {
+    await getPool().query('SELECT 1 AS ok');
+  } catch {
+    // First request may retry; avoid failing cold start on transient Neon wake-up.
+  }
+}
 
 async function getProxy(): Promise<LambdaProxy> {
   if (!proxy) {
@@ -22,6 +36,7 @@ async function getProxy(): Promise<LambdaProxy> {
       callbackWaitsForEmptyEventLoop: false,
     }) as LambdaProxy;
     await app.ready();
+    await warmDatabaseConnection();
   }
   return proxy;
 }

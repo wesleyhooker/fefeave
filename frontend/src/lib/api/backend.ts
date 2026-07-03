@@ -1,5 +1,10 @@
 const DEFAULT_BACKEND_URL = '/api';
 
+/** Initial attempt plus retries for transient API Gateway / Lambda throttling. */
+const GET_RETRY_MAX_ATTEMPTS = 4;
+
+const GET_RETRY_STATUS_CODES = new Set([429, 503]);
+
 function getBackendBaseUrl(): string {
   const configured = process.env.NEXT_PUBLIC_BACKEND_URL?.trim();
 
@@ -20,25 +25,66 @@ function toAbsoluteUrl(path: string): string {
   return `${base}${deDuplicatedPath}`;
 }
 
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/** Exported for unit tests. */
+export function shouldRetryBackendGet(
+  status: number,
+  attempt: number,
+  maxAttempts: number = GET_RETRY_MAX_ATTEMPTS,
+): boolean {
+  return GET_RETRY_STATUS_CODES.has(status) && attempt < maxAttempts - 1;
+}
+
+/** Exported for unit tests. */
+export function computeBackendGetRetryDelayMs(
+  attempt: number,
+  retryAfterHeader: string | null,
+): number {
+  if (retryAfterHeader != null && retryAfterHeader.trim() !== '') {
+    const retryAfterSeconds = Number(retryAfterHeader);
+    if (Number.isFinite(retryAfterSeconds) && retryAfterSeconds >= 0) {
+      return Math.min(retryAfterSeconds * 1000, 5000);
+    }
+  }
+
+  return 250 * 2 ** attempt;
+}
+
 export async function backendGetJson<T>(
   path: string,
   init?: RequestInit,
 ): Promise<T> {
-  const res = await fetch(toAbsoluteUrl(path), {
+  const url = toAbsoluteUrl(path);
+  const requestInit: RequestInit = {
     method: 'GET',
     cache: 'no-store',
     credentials: 'include',
     ...init,
-  });
+  };
 
-  if (!res.ok) {
+  for (let attempt = 0; attempt < GET_RETRY_MAX_ATTEMPTS; attempt++) {
+    const res = await fetch(url, requestInit);
+    if (res.ok) {
+      return res.json() as Promise<T>;
+    }
+
     const body = await res.text();
-    throw new Error(
-      `Backend GET ${path} failed (${res.status} ${res.statusText}): ${body}`,
-    );
+    if (!shouldRetryBackendGet(res.status, attempt)) {
+      throw new Error(
+        `Backend GET ${path} failed (${res.status} ${res.statusText}): ${body}`,
+      );
+    }
+
+    const delayMs =
+      computeBackendGetRetryDelayMs(attempt, res.headers.get('Retry-After')) +
+      Math.floor(Math.random() * 100);
+    await sleep(delayMs);
   }
 
-  return res.json() as Promise<T>;
+  throw new Error(`Backend GET ${path} failed after retries`);
 }
 
 /**

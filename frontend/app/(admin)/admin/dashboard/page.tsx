@@ -113,6 +113,7 @@ export default function AdminDashboardPage() {
     setVendorSnapshotComparisonAvailable,
   ] = useState(false);
   const [reloadToken, setReloadToken] = useState(0);
+  const [coreDataReady, setCoreDataReady] = useState(false);
   const effectRunIdRef = useRef(0);
   const overviewRunIdRef = useRef(0);
   const trendRunIdRef = useRef(0);
@@ -122,6 +123,7 @@ export default function AdminDashboardPage() {
     const runId = ++effectRunIdRef.current;
     let cancelled = false;
     setLoading(true);
+    setCoreDataReady(false);
     setBalancesError(null);
     setShowsError(null);
     setWeekProfitError(null);
@@ -131,6 +133,10 @@ export default function AdminDashboardPage() {
       async ([balancesResult, showsResult]) => {
         const isLatestRun = effectRunIdRef.current === runId;
         if (!isLatestRun) return;
+
+        if (!cancelled && isLatestRun) {
+          setCoreDataReady(true);
+        }
 
         if (!cancelled) {
           if (balancesResult.status === "fulfilled") {
@@ -204,6 +210,8 @@ export default function AdminDashboardPage() {
   }, [reloadToken, weekBounds.startStr, weekBounds.endStr]);
 
   useEffect(() => {
+    if (!coreDataReady) return;
+
     const runId = ++overviewRunIdRef.current;
     let cancelled = false;
     setOverviewLoading(true);
@@ -276,9 +284,11 @@ export default function AdminDashboardPage() {
     return () => {
       cancelled = true;
     };
-  }, [reloadToken, weekBounds.startStr]);
+  }, [reloadToken, weekBounds.startStr, coreDataReady]);
 
   useEffect(() => {
+    if (!coreDataReady) return;
+
     const runId = ++trendRunIdRef.current;
     let cancelled = false;
     setTrendLoading(true);
@@ -407,7 +417,14 @@ export default function AdminDashboardPage() {
     return () => {
       cancelled = true;
     };
-  }, [reloadToken, monthBounds, shows, showsError, balancesError]);
+  }, [
+    reloadToken,
+    monthBounds,
+    shows,
+    showsError,
+    balancesError,
+    coreDataReady,
+  ]);
 
   const heroSummary = useMemo(() => {
     return buildDashboardHeroSummary(
