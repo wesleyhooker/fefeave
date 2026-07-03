@@ -7,6 +7,15 @@ name: Backend Deploy (prod)
 
 on:
   workflow_dispatch:
+    inputs:
+      force:
+        type: boolean
+        default: true
+        description: Run production deploy
+      reason:
+        type: string
+        required: false
+        description: Reason for this production deploy
 
 permissions:
   id-token: write
@@ -25,6 +34,41 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Deploy preflight summary
+        run: |
+          SHA="$(git rev-parse HEAD)"
+          SHA_SHORT="$(git rev-parse --short HEAD)"
+          REASON="${{ inputs.reason }}"
+          if [ -z "$REASON" ]; then REASON="(none provided)"; fi
+
+          echo "=== Production deploy preflight ==="
+          echo "manual-only: this workflow never runs on push"
+          echo "commit_sha: ${SHA}"
+          echo "commit_short: ${SHA_SHORT}"
+          echo "actor: ${{ github.actor }}"
+          echo "environment: prod"
+          echo "force: ${{ inputs.force }}"
+          echo "reason: ${REASON}"
+          echo "deploy_target: Backend API Lambda"
+          echo "lambda_function: ${{ vars.BACKEND_LAMBDA_FUNCTION_NAME }}"
+          echo "api_gateway_url: ${{ vars.BACKEND_API_GATEWAY_URL }}"
+
+          {
+            echo "## Production deploy preflight"
+            echo ""
+            echo "| Item | Value |"
+            echo "|------|-------|"
+            echo "| **Commit SHA** | \`${SHA}\` |"
+            echo "| **Short SHA** | \`${SHA_SHORT}\` |"
+            echo "| **Actor** | ${{ github.actor }} |"
+            echo "| **Environment** | prod |"
+            echo "| **force** | ${{ inputs.force }} |"
+            echo "| **reason** | ${REASON} |"
+            echo "| **Deploy target** | Backend API Lambda (\`${{ vars.BACKEND_LAMBDA_FUNCTION_NAME }}\`) |"
+            echo ""
+            echo "> **Manual-only:** This workflow does not run on push. Trigger it explicitly from GitHub Actions."
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Check required env vars
         run: |
