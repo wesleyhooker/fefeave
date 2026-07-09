@@ -78,10 +78,7 @@ import {
   uploadFile,
   type ShowAttachmentItem,
 } from "@/src/lib/api/attachments";
-import {
-  fetchWholesalerBalances,
-  type BackendWholesalerBalanceRow,
-} from "@/src/lib/api/wholesalers";
+import { useAdminWholesalerBalances } from "@/app/(admin)/admin/_components/AdminWorkspaceDataProvider";
 import {
   createShowSettlement,
   deleteShowSettlement,
@@ -203,6 +200,7 @@ function sumPercentRatesFromSettlements(
 export function ShowDetailView({ id }: { id: string }) {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { balances: cachedBalances } = useAdminWholesalerBalances();
   const [showFinancialsRecoveryBanner, setShowFinancialsRecoveryBanner] =
     useState(false);
   const [showName, setShowName] = useState("");
@@ -214,9 +212,7 @@ export function ShowDetailView({ id }: { id: string }) {
   );
   const [payoutAfterFees, setPayoutAfterFees] = useState(0);
   const [settlements, setSettlements] = useState<StructuredSettlement[]>([]);
-  const [wholesalers, setWholesalers] = useState<BackendWholesalerBalanceRow[]>(
-    [],
-  );
+  const wholesalers = cachedBalances ?? [];
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
@@ -288,45 +284,33 @@ export function ShowDetailView({ id }: { id: string }) {
       fetchShow(id),
       fetchShowFinancials(id),
       fetchShowSettlements(id),
-      fetchWholesalerBalances(),
       fetchShowAttachments(id),
       fetchShowFinancialProfit(id),
     ])
-      .then(
-        ([
-          show,
-          financials,
-          settlementRows,
-          balances,
-          attachments,
-          profitRow,
-        ]) => {
-          if (cancelled) return;
-          const nameByWholesalerId = balances.reduce<Record<string, string>>(
-            (acc, row) => {
-              acc[row.wholesaler_id] = row.name;
-              return acc;
-            },
-            {},
-          );
-          setShowName(formatShowDisplayName(show.name));
-          setShowDate(show.show_date);
-          setPlatform(show.platform ?? "");
-          const payout = Number(financials?.payout_after_fees_amount ?? "0");
-          setPayoutAfterFees(Number.isFinite(payout) ? payout : 0);
-          setClosedAt(
-            show.status === "COMPLETED" ? (show.updated_at ?? "") : undefined,
-          );
-          setSettlements(
-            settlementRows.map((row) =>
-              mapSettlementRow(row, nameByWholesalerId),
-            ),
-          );
-          setWholesalers(balances);
-          setShowAttachments(attachments);
-          setEventProfit(profitRow);
-        },
-      )
+      .then(([show, financials, settlementRows, attachments, profitRow]) => {
+        if (cancelled) return;
+        const nameByWholesalerId = (cachedBalances ?? []).reduce<
+          Record<string, string>
+        >((acc, row) => {
+          acc[row.wholesaler_id] = row.name;
+          return acc;
+        }, {});
+        setShowName(formatShowDisplayName(show.name));
+        setShowDate(show.show_date);
+        setPlatform(show.platform ?? "");
+        const payout = Number(financials?.payout_after_fees_amount ?? "0");
+        setPayoutAfterFees(Number.isFinite(payout) ? payout : 0);
+        setClosedAt(
+          show.status === "COMPLETED" ? (show.updated_at ?? "") : undefined,
+        );
+        setSettlements(
+          settlementRows.map((row) =>
+            mapSettlementRow(row, nameByWholesalerId),
+          ),
+        );
+        setShowAttachments(attachments);
+        setEventProfit(profitRow);
+      })
       .catch((err) => {
         if (cancelled) return;
         setError(err instanceof Error ? err.message : String(err));
@@ -338,7 +322,7 @@ export function ShowDetailView({ id }: { id: string }) {
     return () => {
       cancelled = true;
     };
-  }, [id, reloadToken]);
+  }, [id, reloadToken, cachedBalances]);
 
   const totals = useMemo(
     () => computeTotals(payoutAfterFees, settlements),

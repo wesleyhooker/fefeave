@@ -160,9 +160,14 @@ export type OwnerActivityPageDTO = {
 };
 
 export async function getOwnerActivityPage(
-  limit = 150,
+  limit = 50,
+  includeSourceContext = false,
 ): Promise<OwnerActivityPageDTO> {
+  const params = new URLSearchParams({
+    limit: String(limit),
+    includeSourceContext: String(includeSourceContext),
+  });
   return backendGetJson<OwnerActivityPageDTO>(
-    `/owner-self-pay/activity?limit=${encodeURIComponent(String(limit))}`,
+    `/owner-self-pay/activity?${params.toString()}`,
   );
 }

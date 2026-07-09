@@ -66,12 +66,15 @@ function formatLedgerAmount(amount: number): string {
 /** Active (non-void) settlement obligations for statement / ledger owed lines. */
 export async function loadActiveObligationStatementRows(
   db: QueryableDb,
-  wholesalerId: string
+  wholesalerId: string,
+  accountId?: string | null
 ): Promise<EventStatementOwedRow[]> {
-  const accountId = await resolveWholesalerAccountId(db, wholesalerId);
+  const resolvedAccountId =
+    accountId === undefined ? await resolveWholesalerAccountId(db, wholesalerId) : accountId;
   const result = await db.query(
-    `WITH latest_settlement AS (
-       SELECT DISTINCT ON (source_id)
+    `WITH vendor_events AS (
+       SELECT
+         id,
          source_id,
          event_type,
          COALESCE(amount::numeric, (payload->>'amount')::numeric, 0) AS amount,
@@ -81,6 +84,23 @@ export async function loadActiveObligationStatementRows(
        FROM financial_events
        WHERE source_type = 'owed_line_item'
          AND event_type = ANY($2::text[])
+         AND (
+           ($1::uuid IS NOT NULL AND payload->>'account_id' = $1::text)
+           OR (
+             payload->>'account_id' IS NULL
+             AND payload->>'wholesaler_id' = $4
+           )
+         )
+     ),
+     latest_settlement AS (
+       SELECT DISTINCT ON (source_id)
+         source_id,
+         event_type,
+         amount,
+         effective_date,
+         occurred_at,
+         payload
+       FROM vendor_events
        ORDER BY source_id, occurred_at DESC, id DESC
      )
      SELECT
@@ -92,15 +112,13 @@ export async function loadActiveObligationStatementRows(
        payload->>'obligation_kind' AS obligation_kind,
        payload->>'description' AS description
      FROM latest_settlement
-     WHERE event_type <> $3
-       AND (
-         ($1::uuid IS NOT NULL AND payload->>'account_id' = $1::text)
-         OR (
-           payload->>'account_id' IS NULL
-           AND payload->>'wholesaler_id' = $4
-         )
-       )`,
-    [accountId, SETTLEMENT_OBLIGATION_EVENT_TYPES, SETTLEMENT_VOIDED_EVENT_TYPE, wholesalerId]
+     WHERE event_type <> $3`,
+    [
+      resolvedAccountId,
+      SETTLEMENT_OBLIGATION_EVENT_TYPES,
+      SETTLEMENT_VOIDED_EVENT_TYPE,
+      wholesalerId,
+    ]
   );
 
   return (
@@ -128,12 +146,15 @@ export async function loadActiveObligationStatementRows(
 /** Payment lines for wholesaler statement. */
 export async function loadPaymentStatementRows(
   db: QueryableDb,
-  wholesalerId: string
+  wholesalerId: string,
+  accountId?: string | null
 ): Promise<EventStatementPaymentRow[]> {
-  const accountId = await resolveWholesalerAccountId(db, wholesalerId);
+  const resolvedAccountId =
+    accountId === undefined ? await resolveWholesalerAccountId(db, wholesalerId) : accountId;
   const result = await db.query(
-    `WITH latest_payment AS (
-       SELECT DISTINCT ON (source_id)
+    `WITH vendor_events AS (
+       SELECT
+         id,
          source_id,
          effective_date,
          amount,
@@ -143,6 +164,23 @@ export async function loadPaymentStatementRows(
        FROM financial_events
        WHERE source_type = 'payment'
          AND event_type = ANY($3::text[])
+         AND (
+           ($1::uuid IS NOT NULL AND payload->>'account_id' = $1::text)
+           OR (
+             payload->>'account_id' IS NULL
+             AND payload->>'wholesaler_id' = $2
+           )
+         )
+     ),
+     latest_payment AS (
+       SELECT DISTINCT ON (source_id)
+         source_id,
+         effective_date,
+         amount,
+         occurred_at,
+         event_type,
+         payload
+       FROM vendor_events
        ORDER BY source_id, occurred_at DESC, id DESC
      )
      SELECT
@@ -151,15 +189,8 @@ export async function loadPaymentStatementRows(
        amount::text AS amount,
        occurred_at
      FROM latest_payment
-     WHERE event_type <> $4
-       AND (
-         ($1::uuid IS NOT NULL AND payload->>'account_id' = $1::text)
-         OR (
-           payload->>'account_id' IS NULL
-           AND payload->>'wholesaler_id' = $2
-         )
-       )`,
-    [accountId, wholesalerId, PAYMENT_OBLIGATION_EVENT_TYPES, PAYMENT_VOIDED_EVENT_TYPE]
+     WHERE event_type <> $4`,
+    [resolvedAccountId, wholesalerId, PAYMENT_OBLIGATION_EVENT_TYPES, PAYMENT_VOIDED_EVENT_TYPE]
   );
 
   return (
@@ -193,9 +224,10 @@ export async function loadWholesalerStatementEventRows(
   db: QueryableDb,
   wholesalerId: string
 ): Promise<EventStatementRow[]> {
+  const accountId = await resolveWholesalerAccountId(db, wholesalerId);
   const [owed, payments] = await Promise.all([
-    loadActiveObligationStatementRows(db, wholesalerId),
-    loadPaymentStatementRows(db, wholesalerId),
+    loadActiveObligationStatementRows(db, wholesalerId, accountId),
+    loadPaymentStatementRows(db, wholesalerId, accountId),
   ]);
   return sortStatementRows([...owed, ...payments]);
 }

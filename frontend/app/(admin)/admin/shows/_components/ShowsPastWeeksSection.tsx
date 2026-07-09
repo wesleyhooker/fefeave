@@ -34,16 +34,25 @@ export function ShowsPastWeeksSection({
   pastBlocks,
   summaries,
   highlightShowId = null,
+  onPastSectionOpen,
 }: {
   pastBlocks: PastWeekBlock[];
   summaries: Record<string, ShowFinancialSummary>;
   highlightShowId?: string | null;
+  onPastSectionOpen?: () => void;
 }) {
   if (pastBlocks.length === 0) return null;
 
   return (
     <section aria-labelledby="shows-past-weeks-heading">
-      <details className="group overflow-hidden rounded-xl border border-admin-border/90 bg-admin-surfaceElevated shadow-workspace-surface-warm-sm">
+      <details
+        className="group overflow-hidden rounded-xl border border-admin-border/90 bg-admin-surfaceElevated shadow-workspace-surface-warm-sm"
+        onToggle={(event) => {
+          if ((event.currentTarget as HTMLDetailsElement).open) {
+            onPastSectionOpen?.();
+          }
+        }}
+      >
         <summary
           className={`flex cursor-pointer list-none items-center gap-3 border-b border-transparent bg-admin-surfaceElevated px-4 py-4 outline-none sm:px-5 [&_*]:cursor-inherit ${workspaceTableRowInteractive} touch-manipulation focus-visible:ring-2 focus-visible:ring-admin-actionPrimary/30 focus-visible:ring-offset-2 group-open:border-admin-border/80 [&::-webkit-details-marker]:hidden`}
         >

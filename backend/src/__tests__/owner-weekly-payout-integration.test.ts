@@ -470,7 +470,7 @@ describe('Owner weekly payout event-derived integration', () => {
 
     const activity = await app.inject({
       method: 'GET',
-      url: `${prefix}/owner-self-pay/activity`,
+      url: `${prefix}/owner-self-pay/activity?includeSourceContext=true`,
     });
     expect(activity.statusCode).toBe(200);
     const body = JSON.parse(activity.payload) as {
@@ -527,7 +527,7 @@ describe('Owner weekly payout event-derived integration', () => {
 
     const activity = await app.inject({
       method: 'GET',
-      url: `${prefix}/owner-self-pay/activity`,
+      url: `${prefix}/owner-self-pay/activity?includeSourceContext=true`,
     });
     const actBody = JSON.parse(activity.payload);
     expect(actBody.summary).toEqual(

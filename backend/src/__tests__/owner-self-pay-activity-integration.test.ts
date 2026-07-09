@@ -185,6 +185,31 @@ describe('Owner self-pay activity integration', () => {
     expect(await getActivityTotalPaid()).toBeCloseTo(weekTarget, 2);
   });
 
+  test('activity defaults to limit 50 and omits source context unless requested', async () => {
+    await createCompletedShow('2026-06-10', 80);
+
+    const res = await app.inject({
+      method: 'GET',
+      url: `${prefix}/owner-self-pay/activity`,
+    });
+    expect(res.statusCode).toBe(200);
+    const body = JSON.parse(res.payload);
+    expect(body.transactions.length).toBeLessThanOrEqual(50);
+    if (body.transactions.length > 0) {
+      expect(body.transactions[0].sourceContext.shows).toEqual([]);
+    }
+
+    const withContext = await app.inject({
+      method: 'GET',
+      url: `${prefix}/owner-self-pay/activity?includeSourceContext=true&limit=5`,
+    });
+    expect(withContext.statusCode).toBe(200);
+    const withBody = JSON.parse(withContext.payload);
+    if (withBody.transactions.length > 0) {
+      expect(Array.isArray(withBody.transactions[0].sourceContext.shows)).toBe(true);
+    }
+  });
+
   test('totalPaidAmount ignores orphaned domain rows without ledger events', async () => {
     const pool = getPool();
     const ownerAccountId = await resolveOwnerAccountId();

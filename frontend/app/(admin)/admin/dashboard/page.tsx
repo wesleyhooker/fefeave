@@ -3,15 +3,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DashboardContentSkeleton } from "@/app/(admin)/admin/_components/AdminPageSkeletons";
 import {
-  fetchWholesalerBalanceSnapshots,
-  fetchWholesalerBalances,
-  type BackendWholesalerBalanceRow,
-} from "@/src/lib/api/wholesalers";
-import {
-  fetchCompletedShowProfit,
-  fetchShows,
-  type ShowDTO,
-} from "@/src/lib/api/shows";
+  useAdminShows,
+  useAdminWholesalerBalances,
+  useAdminWorkspaceData,
+} from "@/app/(admin)/admin/_components/AdminWorkspaceDataProvider";
+import { fetchWholesalerBalanceSnapshots } from "@/src/lib/api/wholesalers";
+import { fetchCompletedShowProfit, type ShowDTO } from "@/src/lib/api/shows";
 import { fetchCompletedShowProfitTotal } from "@/app/(admin)/admin/_lib/showFinancialSummary";
 import {
   getComparablePriorMonthBounds,
@@ -33,8 +30,6 @@ import {
   fetchInventoryPurchases,
   type InventoryPurchaseDTO,
 } from "@/src/lib/api/inventory-purchases";
-import { getOwnerSelfPayWeeklyPayout } from "@/src/lib/api/ownerSelfPay";
-import { getPeriodAllocations } from "@/src/lib/api/strategyAllocations";
 import { WorkspaceGrid, WorkspaceGridItem } from "../_components/WorkspaceGrid";
 import { useDashboardPageHeaderProps } from "./_components/DashboardPageHeader";
 import { DashboardWeekHero } from "./_components/DashboardWeekHero";
@@ -43,10 +38,10 @@ import { DashboardTrendStrip } from "./_components/DashboardTrendStrip";
 import { AdminWorkspacePageLayout } from "../_components/AdminWorkspacePageLayout";
 import {
   buildDashboardHeroSummary,
-  countActiveShows,
   countCompletedShowsThisWeek,
   sumVendorBalanceTotal,
 } from "./_lib/dashboardSummary";
+import { countActiveShows } from "@/app/(admin)/admin/_lib/workspaceAttentionItems";
 import {
   buildDashboardWorkspaceCards,
   computeBusinessHealthRemaining,
@@ -66,15 +61,28 @@ function parseAmount(value: string): number {
 export default function AdminDashboardPage() {
   const pageHeader = useDashboardPageHeaderProps();
   const weekBounds = useMemo(() => getCurrentWeekBounds(), []);
+  const {
+    shows,
+    loading: showsLoading,
+    error: showsError,
+    refresh: refreshShows,
+  } = useAdminShows();
+  const {
+    balances,
+    loading: balancesLoading,
+    error: balancesError,
+    refresh: refreshBalances,
+  } = useAdminWholesalerBalances();
+  const { getPeriodPlan } = useAdminWorkspaceData();
 
-  const [balances, setBalances] = useState<
-    BackendWholesalerBalanceRow[] | null
-  >(null);
-  const [shows, setShows] = useState<ShowDTO[] | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [balancesError, setBalancesError] = useState<string | null>(null);
-  const [showsError, setShowsError] = useState<string | null>(null);
+  const coreDataReady =
+    !showsLoading &&
+    !balancesLoading &&
+    (shows != null || showsError != null) &&
+    (balances != null || balancesError != null);
+
   const [weekProfit, setWeekProfit] = useState<number | null>(null);
+  const [weekProfitLoading, setWeekProfitLoading] = useState(false);
   const [weekProfitError, setWeekProfitError] = useState<string | null>(null);
   const [overviewLoading, setOverviewLoading] = useState(true);
   const [inventoryTotal, setInventoryTotal] = useState<number | null>(null);
@@ -113,101 +121,65 @@ export default function AdminDashboardPage() {
     setVendorSnapshotComparisonAvailable,
   ] = useState(false);
   const [reloadToken, setReloadToken] = useState(0);
-  const [coreDataReady, setCoreDataReady] = useState(false);
-  const effectRunIdRef = useRef(0);
+  const weekProfitRunIdRef = useRef(0);
   const overviewRunIdRef = useRef(0);
   const trendRunIdRef = useRef(0);
   const monthBounds = useMemo(() => getMonthToDateBounds(), []);
 
+  const showList = useMemo(() => shows ?? [], [shows]);
+
   useEffect(() => {
-    const runId = ++effectRunIdRef.current;
+    if (!coreDataReady) return;
+
+    const runId = ++weekProfitRunIdRef.current;
     let cancelled = false;
-    setLoading(true);
-    setCoreDataReady(false);
-    setBalancesError(null);
-    setShowsError(null);
+    setWeekProfitLoading(true);
     setWeekProfitError(null);
     setWeekProfit(null);
 
-    Promise.allSettled([fetchWholesalerBalances(), fetchShows()]).then(
-      async ([balancesResult, showsResult]) => {
-        const isLatestRun = effectRunIdRef.current === runId;
-        if (!isLatestRun) return;
+    const closedThisWeek = showList.filter((s) => {
+      const st = (s.status ?? "").toUpperCase();
+      return (
+        st === "COMPLETED" &&
+        isDateInWeek(s.show_date, weekBounds.startStr, weekBounds.endStr)
+      );
+    });
 
-        if (!cancelled && isLatestRun) {
-          setCoreDataReady(true);
+    if (closedThisWeek.length === 0) {
+      setWeekProfit(0);
+      setWeekProfitLoading(false);
+      return;
+    }
+
+    void fetchCompletedShowProfitTotal(weekBounds.startStr, weekBounds.endStr)
+      .then((total) => {
+        if (!cancelled && weekProfitRunIdRef.current === runId) {
+          setWeekProfit(total);
         }
-
-        if (!cancelled) {
-          if (balancesResult.status === "fulfilled") {
-            setBalances(balancesResult.value);
-          } else {
-            setBalancesError(
-              balancesResult.reason instanceof Error
-                ? balancesResult.reason.message
-                : String(balancesResult.reason),
-            );
-            setBalances([]);
-          }
-
-          if (showsResult.status === "fulfilled") {
-            setShows(showsResult.value);
-          } else {
-            setShowsError(
-              showsResult.reason instanceof Error
-                ? showsResult.reason.message
-                : String(showsResult.reason),
-            );
-            setShows([]);
-          }
-        }
-
-        const showList =
-          showsResult.status === "fulfilled" ? showsResult.value : [];
-
-        const closedThisWeek = showList.filter((s) => {
-          const st = (s.status ?? "").toUpperCase();
-          return (
-            st === "COMPLETED" &&
-            isDateInWeek(s.show_date, weekBounds.startStr, weekBounds.endStr)
+      })
+      .catch((e) => {
+        if (!cancelled && weekProfitRunIdRef.current === runId) {
+          setWeekProfitError(
+            e instanceof Error ? e.message : "Could not load week profit.",
           );
-        });
-
-        if (closedThisWeek.length === 0) {
-          if (!cancelled && effectRunIdRef.current === runId) {
-            setWeekProfit(0);
-            setLoading(false);
-          }
-          return;
         }
-
-        try {
-          const total = await fetchCompletedShowProfitTotal(
-            weekBounds.startStr,
-            weekBounds.endStr,
-          );
-          if (!cancelled && effectRunIdRef.current === runId) {
-            setWeekProfit(total);
-          }
-        } catch (e) {
-          if (!cancelled && effectRunIdRef.current === runId) {
-            setWeekProfitError(
-              e instanceof Error ? e.message : "Could not load week profit.",
-            );
-            setWeekProfit(null);
-          }
-        } finally {
-          if (!cancelled && effectRunIdRef.current === runId) {
-            setLoading(false);
-          }
+      })
+      .finally(() => {
+        if (!cancelled && weekProfitRunIdRef.current === runId) {
+          setWeekProfitLoading(false);
         }
-      },
-    );
+      });
 
     return () => {
       cancelled = true;
     };
-  }, [reloadToken, weekBounds.startStr, weekBounds.endStr]);
+  }, [
+    reloadToken,
+    coreDataReady,
+    weekBounds.startStr,
+    weekBounds.endStr,
+    showList,
+  ]);
 
   useEffect(() => {
     if (!coreDataReady) return;
@@ -247,11 +219,8 @@ export default function AdminDashboardPage() {
           setExpensesTotal(null);
           setBusinessExpenses([]);
         }),
-      Promise.all([
-        getOwnerSelfPayWeeklyPayout(weekBounds.startStr),
-        getPeriodAllocations(weekBounds.startStr),
-      ])
-        .then(([payout, allocations]) => {
+      getPeriodPlan(weekBounds.startStr, reloadToken > 0)
+        .then(({ payout, allocations }) => {
           if (cancelled || overviewRunIdRef.current !== runId) return;
           const remaining = computeBusinessHealthRemaining({
             taxTarget: payout.taxReserve,
@@ -284,7 +253,7 @@ export default function AdminDashboardPage() {
     return () => {
       cancelled = true;
     };
-  }, [reloadToken, weekBounds.startStr, coreDataReady]);
+  }, [reloadToken, weekBounds.startStr, coreDataReady, getPeriodPlan]);
 
   useEffect(() => {
     if (!coreDataReady) return;
@@ -304,7 +273,6 @@ export default function AdminDashboardPage() {
     setPriorMonthShowCount(null);
 
     const priorBounds = getComparablePriorMonthBounds(monthBounds);
-    const showList = shows ?? [];
 
     const setMtdShowCountFromShows = () => {
       if (showsError != null) {
@@ -420,7 +388,7 @@ export default function AdminDashboardPage() {
   }, [
     reloadToken,
     monthBounds,
-    shows,
+    showList,
     showsError,
     balancesError,
     coreDataReady,
@@ -429,8 +397,8 @@ export default function AdminDashboardPage() {
   const heroSummary = useMemo(() => {
     return buildDashboardHeroSummary(
       {
-        shows: shows ?? [],
-        weekProfit,
+        shows: (shows ?? []) as ShowDTO[],
+        weekProfit: weekProfitLoading ? null : weekProfit,
         weekProfitError,
         totalVendorBalance:
           balances === null ? null : sumVendorBalanceTotal(balances),
@@ -447,6 +415,7 @@ export default function AdminDashboardPage() {
     );
   }, [
     weekProfit,
+    weekProfitLoading,
     weekProfitError,
     balances,
     balancesError,
@@ -528,7 +497,13 @@ export default function AdminDashboardPage() {
     vendorSnapshotComparisonAvailable,
   ]);
 
-  if (loading) {
+  const handleRetry = () => {
+    setReloadToken((v) => v + 1);
+    void refreshShows(true);
+    void refreshBalances(true);
+  };
+
+  if (!coreDataReady) {
     return (
       <AdminWorkspacePageLayout containerTier="full" pageHeader={pageHeader}>
         <DashboardContentSkeleton />
@@ -544,7 +519,8 @@ export default function AdminDashboardPage() {
             weekRangeLabel={formatWeekRangeCompact(weekBounds)}
             summary={heroSummary}
             weekProfitError={weekProfitError}
-            onRetry={() => setReloadToken((v) => v + 1)}
+            weekProfitLoading={weekProfitLoading}
+            onRetry={handleRetry}
           />
         </WorkspaceGridItem>
         <WorkspaceGridItem span="full">

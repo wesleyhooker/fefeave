@@ -4,6 +4,7 @@ import { requireAuth, requireRole } from '../auth/guards';
 import { getPool, withTx } from '../db';
 import { readUnpaidClosedShowsForWholesaler } from '../read-models/unpaid-closed-shows';
 import { getWholesalerBalancesView } from '../services/balancesView';
+import { loadWholesalerObligationTotals } from '../services/financial-obligation-projections';
 import { getWholesalerStatement } from '../services/wholesaler-statement';
 import {
   loadWholesalerBalanceSnapshots,
@@ -230,6 +231,235 @@ export async function wholesalerRoutes(
         }
         throw error;
       }
+    }
+  );
+
+  fastify.get<{ Params: { id: string } }>(
+    '/wholesalers/:id/summary',
+    {
+      preHandler: adminPre,
+      schema: {
+        description: 'Single wholesaler balance summary with display metadata',
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          required: ['id'],
+          properties: { id: { type: 'string', format: 'uuid' } },
+        },
+        response: {
+          200: {
+            type: 'object',
+            properties: {
+              wholesaler_id: { type: 'string' },
+              name: { type: 'string' },
+              status: { type: 'string', enum: ['ACTIVE', 'ARCHIVED'] },
+              owed_total: { type: 'string' },
+              paid_total: { type: 'string' },
+              balance_owed: { type: 'string' },
+              last_payment_date: { type: 'string' },
+              pay_schedule: {
+                type: 'string',
+                enum: ['AD_HOC', 'WEEKLY', 'BIWEEKLY', 'MONTHLY'],
+              },
+            },
+          },
+        },
+      },
+    },
+    async (request, reply) => {
+      const parsed = uuidSchema.safeParse(request.params.id);
+      if (!parsed.success) {
+        throw new ValidationError('Invalid wholesaler id', parsed.error.errors);
+      }
+      const wholesalerId = parsed.data;
+      const pool = getPool();
+
+      const metaResult = await pool.query(
+        `SELECT
+           w.id,
+           COALESCE(a.display_name, w.name) AS name,
+           COALESCE(a.status::text, 'ACTIVE') AS status,
+           COALESCE(a.pay_schedule::text, w.pay_schedule::text, 'AD_HOC') AS pay_schedule
+         FROM wholesalers w
+         LEFT JOIN accounts a
+           ON a.legacy_wholesaler_id = w.id
+          AND a.deleted_at IS NULL
+         WHERE w.id = $1
+           AND w.deleted_at IS NULL`,
+        [wholesalerId]
+      );
+      if (metaResult.rows.length === 0) {
+        throw new NotFoundError('Wholesaler', wholesalerId);
+      }
+
+      const meta = metaResult.rows[0] as {
+        id: string;
+        name: string;
+        status: string;
+        pay_schedule: string;
+      };
+
+      const totals = await loadWholesalerObligationTotals(pool, { wholesalerId });
+      const row = totals[0];
+
+      return reply.send({
+        wholesaler_id: meta.id,
+        name: meta.name,
+        status: meta.status,
+        owed_total: row?.owed_total ?? '0',
+        paid_total: row?.paid_total ?? '0',
+        balance_owed: row?.balance_owed ?? '0.0000',
+        last_payment_date: row?.last_payment_date ?? undefined,
+        pay_schedule: meta.pay_schedule ?? 'AD_HOC',
+      });
+    }
+  );
+
+  fastify.get<{ Params: { id: string }; Querystring: { limit?: string } }>(
+    '/wholesalers/:id/attachments',
+    {
+      preHandler: adminPre,
+      schema: {
+        description: 'Merged recent payment and vendor-charge attachments for a wholesaler',
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          required: ['id'],
+          properties: { id: { type: 'string', format: 'uuid' } },
+        },
+        querystring: {
+          type: 'object',
+          properties: {
+            limit: { type: 'integer', minimum: 1, maximum: 20, default: 8 },
+          },
+        },
+        response: {
+          200: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                id: { type: 'string' },
+                filename: { type: 'string' },
+                contentType: { type: 'string' },
+                createdAt: { type: 'string' },
+                sourceType: { type: 'string', enum: ['payment', 'vendor_charge'] },
+                sourceId: { type: 'string' },
+                sourceLabel: { type: 'string' },
+                sourceDate: { type: 'string' },
+              },
+            },
+          },
+        },
+      },
+    },
+    async (request, reply) => {
+      const parsedId = uuidSchema.safeParse(request.params.id);
+      if (!parsedId.success) {
+        throw new ValidationError('Invalid wholesaler id', parsedId.error.errors);
+      }
+      const limitParsed = z.coerce
+        .number()
+        .int()
+        .min(1)
+        .max(20)
+        .default(8)
+        .safeParse(request.query.limit ?? 8);
+      if (!limitParsed.success) {
+        throw new ValidationError('Invalid limit', limitParsed.error.errors);
+      }
+      const wholesalerId = parsedId.data;
+      const limit = limitParsed.data;
+      const pool = getPool();
+
+      const whCheck = await pool.query(
+        `SELECT id FROM wholesalers WHERE id = $1 AND deleted_at IS NULL`,
+        [wholesalerId]
+      );
+      if (whCheck.rows.length === 0) {
+        throw new NotFoundError('Wholesaler', wholesalerId);
+      }
+
+      const accountResult = await pool.query(
+        `SELECT id FROM accounts
+         WHERE type = 'WHOLESALER'
+           AND legacy_wholesaler_id = $1
+           AND deleted_at IS NULL
+         LIMIT 1`,
+        [wholesalerId]
+      );
+      const accountId = (accountResult.rows[0] as { id: string } | undefined)?.id ?? null;
+
+      const result = await pool.query(
+        `WITH payment_rows AS (
+           SELECT
+             a.id,
+             a.original_filename AS filename,
+             a.content_type AS content_type,
+             a.created_at,
+             'payment'::text AS source_type,
+             p.id::text AS source_id,
+             COALESCE(NULLIF(TRIM(p.reference), ''), 'Vendor payment') AS source_label,
+             p.payment_date::text AS source_date
+           FROM attachments a
+           INNER JOIN payment_attachments pa ON pa.attachment_id = a.id
+           INNER JOIN payments p ON p.id = pa.payment_id
+           WHERE p.wholesaler_id = $1
+             AND p.deleted_at IS NULL
+             AND a.deleted_at IS NULL
+         ),
+         charge_rows AS (
+           SELECT
+             a.id,
+             a.original_filename AS filename,
+             a.content_type AS content_type,
+             a.created_at,
+             'vendor_charge'::text AS source_type,
+             oli.id::text AS source_id,
+             COALESCE(NULLIF(TRIM(oli.description), ''), NULLIF(TRIM(s.name), ''), 'Vendor charge') AS source_label,
+             COALESCE(oli.due_date::text, oli.created_at::date::text) AS source_date
+           FROM attachments a
+           INNER JOIN settlement_attachments sa ON sa.attachment_id = a.id
+           INNER JOIN owed_line_items oli ON oli.id = sa.settlement_id
+           LEFT JOIN shows s ON s.id = oli.show_id
+           WHERE oli.deleted_at IS NULL
+             AND a.deleted_at IS NULL
+             AND (
+               ($2::uuid IS NOT NULL AND oli.account_id = $2)
+               OR ($2::uuid IS NULL AND oli.wholesaler_id = $1)
+             )
+         )
+         SELECT * FROM payment_rows
+         UNION ALL
+         SELECT * FROM charge_rows
+         ORDER BY created_at DESC
+         LIMIT $3`,
+        [wholesalerId, accountId, limit]
+      );
+
+      return reply.send(
+        (
+          result.rows as Array<{
+            id: string;
+            filename: string;
+            content_type: string;
+            created_at: Date;
+            source_type: 'payment' | 'vendor_charge';
+            source_id: string;
+            source_label: string;
+            source_date: string;
+          }>
+        ).map((row) => ({
+          id: row.id,
+          filename: row.filename,
+          contentType: row.content_type,
+          createdAt: new Date(row.created_at).toISOString(),
+          sourceType: row.source_type,
+          sourceId: row.source_id,
+          sourceLabel: row.source_label,
+          sourceDate: row.source_date,
+        }))
+      );
     }
   );
 

@@ -8,8 +8,8 @@ import { WORKSPACE_TOP_LEVEL_PAGE_HEADERS } from "@/app/(admin)/admin/_lib/works
 import { WorkspaceInlineError } from "@/app/(admin)/admin/_components/WorkspaceInlineError";
 import { WorkspacePageWithRightPanel } from "@/app/(admin)/admin/_components/WorkspacePageWithRightPanel";
 import { AddVendorForm } from "@/app/(admin)/admin/vendors/_lib/AddVendorForm";
+import { useAdminWholesalerBalances } from "@/app/(admin)/admin/_components/AdminWorkspaceDataProvider";
 import { vendorDetailHref } from "@/app/(admin)/admin/_lib/vendorRoutes";
-import { apiGet } from "@/lib/api";
 import { VENDOR_BALANCES_INVALIDATE_EVENT } from "@/lib/vendorBalancesInvalidate";
 import {
   WORKFLOW_NEW_VENDOR_PANEL_SUBTITLE,
@@ -37,17 +37,34 @@ function parseNum(s: string): number {
 export default function AdminBalancesPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [data, setData] = useState<WholesalerBalanceRow[] | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [fetchBusy, setFetchBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const {
+    balances: cachedBalances,
+    loading: balancesLoading,
+    error: balancesError,
+    refresh: refreshBalances,
+  } = useAdminWholesalerBalances();
   const [refreshError, setRefreshError] = useState<string | null>(null);
   const [accountStatusFilter, setAccountStatusFilter] =
     useState<VendorsAccountStatusFilter>(VENDORS_ACCOUNT_STATUS_FILTER_DEFAULT);
   const [isAddVendorOpen, setIsAddVendorOpen] = useState(false);
   const visibilityRef = useRef<string | null>(null);
-  const dataRef = useRef<WholesalerBalanceRow[] | null>(null);
-  const isFetchingRef = useRef(false);
+  const [fetchBusy, setFetchBusy] = useState(false);
+
+  const data = useMemo<WholesalerBalanceRow[] | null>(() => {
+    if (cachedBalances == null) return null;
+    return cachedBalances.map((row) => ({
+      wholesaler_id: row.wholesaler_id,
+      name: row.name,
+      status: row.status,
+      owed_total: row.owed_total,
+      paid_total: row.paid_total,
+      balance_owed: row.balance_owed,
+      last_payment_date: row.last_payment_date,
+    }));
+  }, [cachedBalances]);
+
+  const loading = balancesLoading && data == null;
+  const error = balancesLoading ? null : balancesError;
 
   const openAddVendorPanel = useCallback(() => {
     setIsAddVendorOpen(true);
@@ -59,43 +76,20 @@ export default function AdminBalancesPage() {
     router.replace("/admin/vendors", { scroll: false });
   }, [searchParams, router]);
 
-  useEffect(() => {
-    dataRef.current = data;
-  }, [data]);
-
   const fetchBalances = useCallback(() => {
-    if (isFetchingRef.current) return;
-    isFetchingRef.current = true;
     setFetchBusy(true);
-    const isInitial = dataRef.current === null;
-    if (isInitial) {
-      setLoading(true);
-    }
-    setError(null);
     setRefreshError(null);
-
-    apiGet<WholesalerBalanceRow[]>("wholesalers/balances")
-      .then((rows) => {
-        setData(rows);
-      })
+    void refreshBalances(true)
       .catch((err) => {
         const message = err instanceof Error ? err.message : String(err);
-        if (dataRef.current !== null) {
+        if (data != null) {
           setRefreshError(message);
-        } else {
-          setError(message);
         }
       })
       .finally(() => {
-        setLoading(false);
         setFetchBusy(false);
-        isFetchingRef.current = false;
       });
-  }, []);
-
-  useEffect(() => {
-    fetchBalances();
-  }, [fetchBalances]);
+  }, [refreshBalances, data]);
 
   useEffect(() => {
     const handleVisibility = () => {

@@ -49,6 +49,8 @@ const postFinancialsSchema = z.object({
     }),
 });
 
+const MAX_FINANCIAL_PROFITS_SHOW_IDS = 200;
+
 export async function showFinancialsRoutes(
   fastify: FastifyInstance,
   _options: FastifyPluginOptions
@@ -378,6 +380,9 @@ export async function showFinancialsRoutes(
         .split(',')
         .map((s) => s.trim())
         .filter(Boolean);
+      if (ids.length > MAX_FINANCIAL_PROFITS_SHOW_IDS) {
+        throw new ValidationError(`showIds accepts at most ${MAX_FINANCIAL_PROFITS_SHOW_IDS} ids`);
+      }
       for (const id of ids) {
         const parsed = uuidSchema.safeParse(id);
         if (!parsed.success) {

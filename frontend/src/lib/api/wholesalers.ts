@@ -10,6 +10,7 @@ export interface BackendWholesalerBalanceRow {
   balance_owed: string;
   last_payment_date?: string;
   pay_schedule?: PaySchedule;
+  status?: 'ACTIVE' | 'ARCHIVED';
 }
 
 /** Closed show that contributes to current outstanding (included in balance). */
@@ -97,6 +98,35 @@ export async function fetchWholesalerBalances(): Promise<
   BackendWholesalerBalanceRow[]
 > {
   return backendGetJson<BackendWholesalerBalanceRow[]>('/wholesalers/balances');
+}
+
+export async function fetchWholesalerSummary(
+  id: string,
+): Promise<BackendWholesalerBalanceRow> {
+  return backendGetJson<BackendWholesalerBalanceRow>(
+    `/wholesalers/${id}/summary`,
+  );
+}
+
+export type WholesalerAttachmentBatchRow = {
+  id: string;
+  filename: string;
+  contentType: string;
+  createdAt: string;
+  sourceType: 'payment' | 'vendor_charge';
+  sourceId: string;
+  sourceLabel: string;
+  sourceDate: string;
+};
+
+export async function fetchWholesalerAttachmentsBatch(
+  id: string,
+  limit = 8,
+): Promise<WholesalerAttachmentBatchRow[]> {
+  const params = new URLSearchParams({ limit: String(limit) });
+  return backendGetJson<WholesalerAttachmentBatchRow[]>(
+    `/wholesalers/${id}/attachments?${params.toString()}`,
+  );
 }
 
 /** Event-derived aggregate outstanding snapshots (`basis: occurred_at`). */

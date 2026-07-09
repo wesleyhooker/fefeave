@@ -52,4 +52,10 @@ Every reseller page should compose **`AdminWorkspacePageLayout`** + **`Workspace
 4. Reuse `workspaceAction*` for buttons; do not duplicate primary/secondary Tailwind.
 5. `AdminEntityBreadcrumb` for entity-detail intros; `WorkspaceEmptyState` for empty lists.
 
+## Shared admin data fetching
+
+Hot list endpoints (`/shows`, `/wholesalers/balances`) are loaded once per shell via `AdminWorkspaceDataProvider` and `adminWorkspaceDataCache.ts`. Page code should prefer `useAdminShows()` / `useAdminWholesalerBalances()` instead of direct `fetchShows()` / `fetchWholesalerBalances()` when the full list is needed.
+
+Period plan data (`getOwnerSelfPayWeeklyPayout` + `getPeriodAllocations`) is coalesced through `getAdminPeriodPlan()` / `usePeriodPlan()`. Mutations should continue to dispatch `WORKSPACE_INVALIDATE_EVENT` or `VENDOR_BALANCES_INVALIDATE_EVENT` so the cache refreshes.
+
 See `docs/architecture/workspace-layout.md` and the header comment in `workspaceUi.ts`.

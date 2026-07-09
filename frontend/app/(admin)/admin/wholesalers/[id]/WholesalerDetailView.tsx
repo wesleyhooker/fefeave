@@ -25,7 +25,7 @@ import {
 } from "./_lib/vendorDetailAttachments";
 import type { VendorExpenseEditDraft } from "./WholesalerInlineExpenseSection";
 import {
-  fetchWholesalerBalances,
+  fetchWholesalerSummary,
   fetchWholesalerStatement,
   mapBalanceRowToListView,
   mapStatementRowToDetailView,
@@ -85,16 +85,14 @@ export function WholesalerDetailView({ id }: { id: string }) {
     setError(null);
 
     Promise.all([
-      fetchWholesalerBalances(),
+      fetchWholesalerSummary(id),
       fetchWholesalerStatement(id),
       fetchPayments({ wholesalerId: id }),
     ])
-      .then(([balances, statementRows, paymentRows]) => {
+      .then(([summary, statementRows, paymentRows]) => {
         if (cancelled) return;
-        const found = balances
-          .map(mapBalanceRowToListView)
-          .find((row) => row.id === id);
-        setWholesaler(found ?? null);
+        const found = mapBalanceRowToListView(summary);
+        setWholesaler(found);
         setStatement(statementRows.map(mapStatementRowToDetailView));
         setPayments(paymentRows);
       })
@@ -117,8 +115,6 @@ export function WholesalerDetailView({ id }: { id: string }) {
     setAttachmentsLoading(true);
     void fetchVendorDetailAttachments({
       vendorId: id,
-      payments,
-      statement,
     })
       .then((rows) => {
         if (!cancelled) setAttachments(rows);
@@ -133,7 +129,7 @@ export function WholesalerDetailView({ id }: { id: string }) {
     return () => {
       cancelled = true;
     };
-  }, [id, loading, payments, statement]);
+  }, [id, loading]);
 
   useEffect(() => {
     if (!ledgerFocus) return;

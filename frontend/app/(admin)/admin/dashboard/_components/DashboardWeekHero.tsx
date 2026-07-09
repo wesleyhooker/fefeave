@@ -37,11 +37,13 @@ export function DashboardWeekHero({
   weekRangeLabel,
   summary,
   weekProfitError,
+  weekProfitLoading = false,
   onRetry,
 }: {
   weekRangeLabel: string;
   summary: DashboardHeroSummary;
   weekProfitError: string | null;
+  weekProfitLoading?: boolean;
   onRetry: () => void;
 }) {
   return (
@@ -89,7 +91,9 @@ export function DashboardWeekHero({
                 unavailable={summary.weekProfitUnavailable}
                 numericValue={summary.weekProfitDisplay}
                 value={
-                  summary.weekProfitDisplay != null ? (
+                  weekProfitLoading ? (
+                    <span className={workspaceMoneyMuted}>—</span>
+                  ) : summary.weekProfitDisplay != null ? (
                     formatCurrency(summary.weekProfitDisplay)
                   ) : summary.weekProfitUnavailable ? (
                     "Unavailable"

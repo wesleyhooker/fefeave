@@ -8,6 +8,7 @@ import {
   PurchasesFeedListSkeleton,
   PurchasesHeroSkeleton,
 } from "@/app/(admin)/admin/_components/AdminPageSkeletons";
+import { useAdminWholesalerBalances } from "@/app/(admin)/admin/_components/AdminWorkspaceDataProvider";
 import {
   fetchBusinessExpenses,
   fetchBusinessExpensesTotal,
@@ -16,10 +17,6 @@ import {
   fetchInventoryInvested,
   fetchInventoryPurchases,
 } from "@/src/lib/api/inventory-purchases";
-import {
-  fetchWholesalerBalances,
-  type BackendWholesalerBalanceRow,
-} from "@/src/lib/api/wholesalers";
 import { buildVendorNameLookup } from "../matchSupplierToVendor";
 import {
   buildPurchaseActivityItems,
@@ -89,9 +86,7 @@ export function PurchasesIndexView({
   const [heroSummary, setHeroSummary] = useState<PurchasesHeroSummary | null>(
     null,
   );
-  const [vendorBalances, setVendorBalances] = useState<
-    BackendWholesalerBalanceRow[]
-  >([]);
+  const { balances: vendorBalances } = useAdminWholesalerBalances();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [localReloadToken, setLocalReloadToken] = useState(0);
@@ -106,22 +101,14 @@ export function PurchasesIndexView({
       fetchInventoryPurchases(days),
       fetchBusinessExpensesTotal(days),
       fetchBusinessExpenses(days),
-      fetchWholesalerBalances(),
     ])
       .then(
-        ([
-          inventoryInvested,
-          purchases,
-          expensesTotalResponse,
-          expenses,
-          balances,
-        ]) => {
+        ([inventoryInvested, purchases, expensesTotalResponse, expenses]) => {
           if (cancelled) return;
           const inventoryTotal = parseAmount(inventoryInvested.total);
           const expensesTotal = parseAmount(expensesTotalResponse.total);
           setInventoryRows(purchases);
           setExpenseRows(expenses);
-          setVendorBalances(balances);
           setHeroSummary(
             buildPurchasesHeroSummary(
               purchases,
@@ -150,7 +137,7 @@ export function PurchasesIndexView({
   }, [days, reloadToken, localReloadToken]);
 
   const vendorLookup = useMemo(
-    () => buildVendorNameLookup(vendorBalances),
+    () => buildVendorNameLookup(vendorBalances ?? []),
     [vendorBalances],
   );
 
@@ -180,7 +167,7 @@ export function PurchasesIndexView({
 
   const vendorOptions = useMemo(
     () =>
-      vendorBalances
+      (vendorBalances ?? [])
         .map((row) => ({ id: row.wholesaler_id, name: row.name }))
         .sort((a, b) => a.name.localeCompare(b.name)),
     [vendorBalances],
