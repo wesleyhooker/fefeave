@@ -259,6 +259,13 @@ describe('Shows API integration', () => {
     expect(postRes.statusCode).toBe(201);
     const { id } = JSON.parse(postRes.payload);
 
+    const finRes = await app.inject({
+      method: 'POST',
+      url: `${prefix}/shows/${id}/financials`,
+      payload: { payout_after_fees_amount: 1500, gross_sales_amount: 1500 },
+    });
+    expect(finRes.statusCode).toBe(200);
+
     const patchClose = await app.inject({
       method: 'PATCH',
       url: `${prefix}/shows/${id}`,

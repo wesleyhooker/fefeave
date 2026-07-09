@@ -168,7 +168,7 @@ describe('Closed show freeze', () => {
     const showRes = await app.inject({
       method: 'POST',
       url: `${prefix}/shows`,
-      payload: { show_date: '2025-10-03b', platform: 'WHATNOT', name: 'Freeze Show PATCH' },
+      payload: { show_date: '2025-10-06', platform: 'WHATNOT', name: 'Freeze Show PATCH' },
     });
     expect(showRes.statusCode).toBe(201);
     const show = JSON.parse(showRes.payload);

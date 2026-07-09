@@ -216,10 +216,13 @@ describe('Financial recommendations API integration', () => {
       },
     });
     expect(drawRes.statusCode).toBe(200);
+    const drawAmount = Number(
+      (JSON.parse(drawRes.payload) as { transaction: { amount: string } }).transaction.amount
+    );
     const body = await fetchRecommendations();
     expect(Number(body.total_inflows_since_snapshot)).toBe(400);
-    expect(Number(body.total_outflows_since_snapshot)).toBe(400);
-    expect(Number(body.current_cash)).toBe(SNAPSHOT_AMOUNT);
+    expect(Number(body.total_outflows_since_snapshot)).toBe(drawAmount);
+    expect(Number(body.current_cash)).toBe(SNAPSHOT_AMOUNT + 400 - drawAmount);
   });
 
   test('platform fee does not reduce estimated cash beyond payout_after_fees', async () => {
@@ -489,6 +492,12 @@ describe('Financial recommendations API integration', () => {
       },
     });
     expect(firstRes.statusCode).toBe(200);
+    const drawAmount = Number(
+      (JSON.parse(firstRes.payload) as { transaction: { amount: string } }).transaction.amount
+    );
+
+    let body = await fetchRecommendations();
+    expect(Number(body.total_outflows_since_snapshot)).toBe(drawAmount);
 
     const secondRes = await app.inject({
       method: 'PUT',
@@ -496,13 +505,14 @@ describe('Financial recommendations API integration', () => {
       payload: {
         week_end_date: '2026-05-18',
         transaction_type: 'OWNER_DRAW',
-        paid_at: '2026-05-16T12:00:00.000Z',
+        paid_at: '2026-04-28T12:00:00.000Z',
       },
     });
     expect(secondRes.statusCode).toBe(200);
 
-    const body = await fetchRecommendations();
-    expect(Number(body.total_outflows_since_snapshot)).toBe(700);
-    expect(Number(body.current_cash)).toBe(SNAPSHOT_AMOUNT);
+    body = await fetchRecommendations();
+    expect(Number(body.total_outflows_since_snapshot)).toBe(0);
+    expect(Number(body.total_inflows_since_snapshot)).toBe(700);
+    expect(Number(body.current_cash)).toBe(SNAPSHOT_AMOUNT + 700);
   });
 });

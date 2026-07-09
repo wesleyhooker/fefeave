@@ -111,11 +111,11 @@ export async function loadCashEventTotalsFromEvents(
        SELECT DISTINCT ON (source_id)
          source_id,
          amount::numeric AS amount,
-         event_type
+         event_type,
+         effective_date
        FROM financial_events
        WHERE event_type = ANY($4::text[])
          AND source_type = 'owner_self_pay'
-         AND effective_date > $1::date
        ORDER BY source_id, occurred_at DESC, id DESC
      ),
      owner_outflows AS (
@@ -123,16 +123,17 @@ export async function loadCashEventTotalsFromEvents(
        FROM latest_owner_outflow
        WHERE event_type <> ALL($5::text[])
          AND amount IS NOT NULL
+         AND effective_date > $1::date
      ),
      latest_payment_outflow AS (
        SELECT DISTINCT ON (source_id)
          source_id,
          amount::numeric AS amount,
-         event_type
+         event_type,
+         effective_date
        FROM financial_events
        WHERE event_type = ANY($6::text[])
          AND source_type = 'payment'
-         AND effective_date > $1::date
        ORDER BY source_id, occurred_at DESC, id DESC
      ),
      payment_outflows AS (
@@ -140,6 +141,7 @@ export async function loadCashEventTotalsFromEvents(
        FROM latest_payment_outflow
        WHERE event_type <> $7
          AND amount IS NOT NULL
+         AND effective_date > $1::date
      )
      SELECT
        (SELECT total FROM show_payout_inflows) AS show_payout_inflows,
