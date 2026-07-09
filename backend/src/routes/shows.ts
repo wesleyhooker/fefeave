@@ -171,13 +171,33 @@ export async function showRoutes(
     }
   );
 
-  fastify.get(
+  fastify.get<{ Querystring: { from?: string; to?: string; status?: string; limit?: string } }>(
     '/shows',
     {
       preHandler: adminPre,
       schema: {
-        description: 'List shows',
+        description: 'List shows (optional date range, status, and limit filters)',
         security: [{ bearerAuth: [] }],
+        querystring: {
+          type: 'object',
+          properties: {
+            from: {
+              type: 'string',
+              format: 'date',
+              description: 'Inclusive show_date lower bound (YYYY-MM-DD)',
+            },
+            to: {
+              type: 'string',
+              format: 'date',
+              description: 'Inclusive show_date upper bound (YYYY-MM-DD)',
+            },
+            status: {
+              type: 'string',
+              enum: ['ACTIVE', 'PLANNED', 'COMPLETED', 'CANCELLED'],
+            },
+            limit: { type: 'integer', minimum: 1, maximum: 500 },
+          },
+        },
         response: {
           200: {
             type: 'array',
@@ -189,13 +209,53 @@ export async function showRoutes(
         },
       },
     },
-    async (_request, reply) => {
+    async (request, reply) => {
+      const listShowsQuerySchema = z.object({
+        from: z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}$/)
+          .optional(),
+        to: z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}$/)
+          .optional(),
+        status: z.enum(['ACTIVE', 'PLANNED', 'COMPLETED', 'CANCELLED']).optional(),
+        limit: z.coerce.number().int().min(1).max(500).optional(),
+      });
+      const parsed = listShowsQuerySchema.safeParse(request.query ?? {});
+      if (!parsed.success) {
+        throw new ValidationError('Invalid query', parsed.error.errors);
+      }
+
       const pool = getPool();
+      const conditions = ['deleted_at IS NULL'];
+      const params: unknown[] = [];
+
+      if (parsed.data.from) {
+        params.push(parsed.data.from);
+        conditions.push(`show_date >= $${params.length}::date`);
+      }
+      if (parsed.data.to) {
+        params.push(parsed.data.to);
+        conditions.push(`show_date <= $${params.length}::date`);
+      }
+      if (parsed.data.status) {
+        params.push(parsed.data.status);
+        conditions.push(`status = $${params.length}`);
+      }
+
+      let limitSql = '';
+      if (parsed.data.limit) {
+        params.push(parsed.data.limit);
+        limitSql = ` LIMIT $${params.length}`;
+      }
+
       const result = await pool.query(
         `SELECT ${SHOW_COLUMNS}
          FROM shows
-         WHERE deleted_at IS NULL
-         ORDER BY show_date DESC, created_at DESC`
+         WHERE ${conditions.join(' AND ')}
+         ORDER BY show_date DESC, created_at DESC${limitSql}`,
+        params
       );
       const rows = result.rows as ShowRow[];
       return reply.send(rows.map(serializeShow));

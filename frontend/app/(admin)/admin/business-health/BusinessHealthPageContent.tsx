@@ -20,6 +20,10 @@ import {
   type OwnerWeeklyPayoutDTO,
 } from "@/src/lib/api/ownerSelfPay";
 import {
+  getPeriodAllocations,
+  type PeriodAllocationsDTO,
+} from "@/src/lib/api/strategyAllocations";
+import {
   deriveOwnerWeekStatus,
   type OwnerWeekStatus,
 } from "./owner-draw/ownerWeekStatus";
@@ -56,20 +60,26 @@ export default function BusinessHealthPageContent() {
   const [weeklyPayout, setWeeklyPayout] = useState<OwnerWeeklyPayoutDTO | null>(
     null,
   );
+  const [allocations, setAllocations] = useState<PeriodAllocationsDTO | null>(
+    null,
+  );
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const [page, payout] = await Promise.all([
-        getOwnerActivityPage(200),
+      const [page, payout, allocationData] = await Promise.all([
+        getOwnerActivityPage(50, true),
         getOwnerSelfPayWeeklyPayout(weekBounds.startStr),
+        getPeriodAllocations(weekBounds.startStr),
       ]);
       setActivity(page);
       setWeeklyPayout(payout);
+      setAllocations(allocationData);
     } catch (e) {
       setActivity(null);
       setWeeklyPayout(null);
+      setAllocations(null);
       setError(e instanceof Error ? e.message : String(e));
     } finally {
       setLoading(false);
@@ -236,6 +246,8 @@ export default function BusinessHealthPageContent() {
             weekStartYmd={weekBounds.startStr}
             weekEndYmd={weekBounds.endStr}
             reloadToken={reloadToken}
+            weeklyPayout={weeklyPayout}
+            allocations={allocations}
             panel={panel === "snapshot" ? null : panel}
             onOpenPanel={openExecutionPanel}
             hasActiveOwnerPayout={

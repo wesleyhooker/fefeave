@@ -83,15 +83,14 @@ test('Dashboard page uses hero and workspace card builders', () => {
   const page = readFileSync(new URL('./page.tsx', import.meta.url), 'utf8');
   assert.match(page, /buildDashboardHeroSummary/);
   assert.match(page, /buildDashboardWorkspaceCards/);
-  assert.match(page, /fetchWholesalerBalances/);
-  assert.match(page, /fetchShows/);
+  assert.match(page, /useAdminShows/);
+  assert.match(page, /useAdminWholesalerBalances/);
   assert.match(page, /fetchCompletedShowProfitTotal/);
   assert.match(page, /fetchCompletedShowProfit/);
   assert.match(page, /buildDashboardTrendStrip/);
   assert.match(page, /fetchInventoryInvested/);
   assert.match(page, /fetchBusinessExpensesTotal/);
-  assert.match(page, /getOwnerSelfPayWeeklyPayout/);
-  assert.match(page, /getPeriodAllocations/);
+  assert.match(page, /getPeriodPlan/);
 });
 
 test('Workspace overview cards link to canonical routes without workflow CTAs', () => {

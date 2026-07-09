@@ -13,6 +13,7 @@ import {
   workspaceShellRow,
 } from "./_components/workspaceUi";
 import { AdminWorkspaceProvider } from "./AdminWorkspaceContext";
+import { AdminWorkspaceDataProvider } from "./_components/AdminWorkspaceDataProvider";
 import { WorkspaceAttentionProvider } from "./_components/WorkspaceAttentionContext";
 import { WorkspaceAttentionSync } from "./_components/WorkspaceAttentionSync";
 import { WorkspaceNotificationsProvider } from "./_components/WorkspaceNotificationsContext";
@@ -45,26 +46,28 @@ function AdminShellColumn({
     <div className={workspaceShellColumn}>
       <WorkspaceHeaderSlotsProvider>
         <WorkspaceAttentionProvider>
-          <WorkspaceNotificationsProvider>
-            <WorkspaceAttentionSync />
-            {!pageHeaderActive ? (
-              <WorkspaceHeader
-                title={title}
-                email={email}
-                roles={roles}
-                onMenuClick={onMenuClick}
-              />
-            ) : null}
-            <main className="flex min-h-0 flex-1 flex-col">
-              <AdminWorkspaceProvider
-                email={email}
-                roles={roles}
-                onOpenMobileSidebar={onMenuClick}
-              >
-                {children}
-              </AdminWorkspaceProvider>
-            </main>
-          </WorkspaceNotificationsProvider>
+          <AdminWorkspaceDataProvider>
+            <WorkspaceNotificationsProvider>
+              <WorkspaceAttentionSync />
+              {!pageHeaderActive ? (
+                <WorkspaceHeader
+                  title={title}
+                  email={email}
+                  roles={roles}
+                  onMenuClick={onMenuClick}
+                />
+              ) : null}
+              <main className="flex min-h-0 flex-1 flex-col">
+                <AdminWorkspaceProvider
+                  email={email}
+                  roles={roles}
+                  onOpenMobileSidebar={onMenuClick}
+                >
+                  {children}
+                </AdminWorkspaceProvider>
+              </main>
+            </WorkspaceNotificationsProvider>
+          </AdminWorkspaceDataProvider>
         </WorkspaceAttentionProvider>
       </WorkspaceHeaderSlotsProvider>
     </div>

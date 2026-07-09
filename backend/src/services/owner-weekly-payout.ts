@@ -62,6 +62,47 @@ export async function computeOwnerWeeklyPayout(
 }
 
 /**
+ * Build source context from preloaded show rows and profit data.
+ */
+function buildOwnerPayoutSourceContext(
+  operationalShows: Array<{
+    id: string;
+    name: string;
+    show_date: string;
+    status: string;
+  }>,
+  window: { total_profit: string },
+  profitMap: Map<string, ShowFinancialProfitRow>
+): OwnerPayoutSourceContext {
+  let closedShowsCount = 0;
+  let openShowsExcludedCount = 0;
+  const shows: OwnerPayoutSourceShowRow[] = [];
+
+  for (const show of operationalShows) {
+    const included = show.status === 'COMPLETED';
+    if (included) closedShowsCount += 1;
+    else openShowsExcludedCount += 1;
+
+    const profit = profitMap.get(show.id);
+    shows.push({
+      showId: show.id,
+      name: show.name,
+      showDate: show.show_date,
+      status: show.status,
+      profitAmount: showProfitAmountForContext(profit, show.status),
+      includedInPayout: included,
+    });
+  }
+
+  return {
+    closedShowsCount,
+    openShowsExcludedCount,
+    closedProfitTotal: window.total_profit,
+    shows,
+  };
+}
+
+/**
  * Owner payout source context for activity drilldown.
  * Show names/dates/status from operational `shows`; profit amounts from events.
  */
@@ -93,32 +134,7 @@ export async function loadOwnerPayoutSourceContext(
   const showIds = operationalShows.map((s) => s.id);
   const profitMap = await loadShowProfitsForShows(db, showIds);
 
-  let closedShowsCount = 0;
-  let openShowsExcludedCount = 0;
-  const shows: OwnerPayoutSourceShowRow[] = [];
-
-  for (const show of operationalShows) {
-    const included = show.status === 'COMPLETED';
-    if (included) closedShowsCount += 1;
-    else openShowsExcludedCount += 1;
-
-    const profit = profitMap.get(show.id);
-    shows.push({
-      showId: show.id,
-      name: show.name,
-      showDate: show.show_date,
-      status: show.status,
-      profitAmount: showProfitAmountForContext(profit, show.status),
-      includedInPayout: included,
-    });
-  }
-
-  return {
-    closedShowsCount,
-    openShowsExcludedCount,
-    closedProfitTotal: window.total_profit,
-    shows,
-  };
+  return buildOwnerPayoutSourceContext(operationalShows, window, profitMap);
 }
 
 /** Batch-build source contexts keyed by `weekStart|weekEnd`. */
@@ -128,13 +144,56 @@ export async function loadOwnerPayoutSourceContextMap(
 ): Promise<Map<string, OwnerPayoutSourceContext>> {
   const map = new Map<string, OwnerPayoutSourceContext>();
   const seen = new Set<string>();
+  const uniqueRanges: Array<{ weekStartDate: string; weekEndDate: string }> = [];
 
   for (const range of weekRanges) {
     const key = `${range.weekStartDate}|${range.weekEndDate}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    map.set(key, await loadOwnerPayoutSourceContext(db, range.weekStartDate, range.weekEndDate));
+    uniqueRanges.push(range);
   }
+
+  if (uniqueRanges.length === 0) return map;
+
+  let minStart = uniqueRanges[0].weekStartDate;
+  let maxEnd = uniqueRanges[0].weekEndDate;
+  for (const range of uniqueRanges) {
+    if (range.weekStartDate < minStart) minStart = range.weekStartDate;
+    if (range.weekEndDate > maxEnd) maxEnd = range.weekEndDate;
+  }
+
+  const showsResult = await db.query(
+    `SELECT id, name, show_date::date::text AS show_date, status::text AS status
+     FROM shows
+     WHERE deleted_at IS NULL
+       AND show_date >= $1::date
+       AND show_date <= $2::date
+     ORDER BY show_date ASC, name ASC`,
+    [minStart, maxEnd]
+  );
+
+  const allShows = showsResult.rows as Array<{
+    id: string;
+    name: string;
+    show_date: string;
+    status: string;
+  }>;
+  const showIds = allShows.map((s) => s.id);
+
+  const [profitMap, ...windows] = await Promise.all([
+    loadShowProfitsForShows(db, showIds),
+    ...uniqueRanges.map((range) =>
+      loadCompletedShowProfitInDateWindow(db, range.weekStartDate, range.weekEndDate)
+    ),
+  ]);
+
+  uniqueRanges.forEach((range, index) => {
+    const key = `${range.weekStartDate}|${range.weekEndDate}`;
+    const rangeShows = allShows.filter(
+      (show) => show.show_date >= range.weekStartDate && show.show_date <= range.weekEndDate
+    );
+    map.set(key, buildOwnerPayoutSourceContext(rangeShows, windows[index], profitMap));
+  });
 
   return map;
 }

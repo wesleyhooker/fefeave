@@ -26,13 +26,23 @@ describe('notifications phase 4 wiring', () => {
     assert.match(provider, /useWorkspaceNotifications/);
   });
 
-  it('WorkspaceAttentionSync listens to workspace invalidate during bridge transition', () => {
+  it('AdminWorkspaceDataProvider refreshes shared data on workspace invalidate', () => {
+    const provider = readFileSync(
+      new URL('../_components/AdminWorkspaceDataProvider.tsx', import.meta.url),
+      'utf8',
+    );
+    assert.match(provider, /WORKSPACE_INVALIDATE_EVENT/);
+    assert.match(provider, /VENDOR_BALANCES_INVALIDATE_EVENT/);
+    assert.match(provider, /getAdminShows\(true\)/);
+    assert.match(provider, /getAdminWholesalerBalances\(true\)/);
+  });
+
+  it('WorkspaceAttentionSync reads shared admin workspace data', () => {
     const sync = readFileSync(
       new URL('../_components/WorkspaceAttentionSync.tsx', import.meta.url),
       'utf8',
     );
-    assert.match(sync, /WORKSPACE_INVALIDATE_EVENT/);
-    assert.match(sync, /VENDOR_BALANCES_INVALIDATE_EVENT/);
+    assert.match(sync, /useAdminWorkspaceData/);
   });
 
   it('vendor balances invalidate bridges to workspace invalidate', () => {

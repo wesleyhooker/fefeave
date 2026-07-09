@@ -71,11 +71,11 @@ import {
   workspaceTableCellMeta,
 } from "@/app/(admin)/admin/_components/workspaceUi";
 import {
-  getOwnerSelfPayWeeklyPayout,
   voidOwnerSelfPayWeek,
   type OwnerWeeklyPayoutDTO,
 } from "@/src/lib/api/ownerSelfPay";
-import { getPeriodAllocations } from "@/src/lib/api/strategyAllocations";
+import type { PeriodAllocationsDTO } from "@/src/lib/api/strategyAllocations";
+import { usePeriodPlan } from "@/app/(admin)/admin/_lib/usePeriodPlan";
 import {
   reinvestmentSetAsideLedgerHref,
   taxSetAsideLedgerHref,
@@ -372,6 +372,8 @@ export function ExecutionTrackingSection({
   weekStartYmd,
   weekEndYmd,
   reloadToken,
+  weeklyPayout: weeklyPayoutProp,
+  allocations: allocationsProp,
   panel,
   onOpenPanel,
   hasActiveOwnerPayout,
@@ -380,43 +382,31 @@ export function ExecutionTrackingSection({
   weekStartYmd: string;
   weekEndYmd: string;
   reloadToken: number;
+  weeklyPayout?: OwnerWeeklyPayoutDTO | null;
+  allocations?: PeriodAllocationsDTO | null;
   panel: ExecutionPanelKind | null;
   onOpenPanel: (kind: ExecutionPanelKind, remaining: number) => void;
   hasActiveOwnerPayout: boolean;
   onPayoutChanged?: () => void;
 }) {
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [payout, setPayout] = useState<OwnerWeeklyPayoutDTO | null>(null);
-  const [allocations, setAllocations] = useState<Awaited<
-    ReturnType<typeof getPeriodAllocations>
-  > | null>(null);
+  const hasExternalPlan =
+    weeklyPayoutProp !== undefined && allocationsProp !== undefined;
+  const periodPlan = usePeriodPlan(weekStartYmd, reloadToken, !hasExternalPlan);
+  const payout = hasExternalPlan ? weeklyPayoutProp : periodPlan.payout;
+  const allocations = hasExternalPlan
+    ? allocationsProp
+    : periodPlan.allocations;
+  const loading = hasExternalPlan ? false : periodPlan.loading;
+  const error = hasExternalPlan ? null : periodPlan.error;
+  const reloadPlan = periodPlan.reload;
+
   const [voidOwnerOpen, setVoidOwnerOpen] = useState(false);
   const [voidingOwner, setVoidingOwner] = useState(false);
   const [voidOwnerError, setVoidOwnerError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const [weeklyPayout, allocationData] = await Promise.all([
-        getOwnerSelfPayWeeklyPayout(weekStartYmd),
-        getPeriodAllocations(weekStartYmd),
-      ]);
-      setPayout(weeklyPayout);
-      setAllocations(allocationData);
-    } catch (e) {
-      setPayout(null);
-      setAllocations(null);
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setLoading(false);
-    }
-  }, [weekStartYmd]);
-
-  useEffect(() => {
-    void load();
-  }, [load, reloadToken]);
+    await reloadPlan(true);
+  }, [reloadPlan]);
 
   const taxRecorded = toMoneyNum(allocations?.taxSetAside.recorded);
   const reinvestRecorded = toMoneyNum(

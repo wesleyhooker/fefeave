@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { formatCurrency } from "@/lib/format";
 import { formatWeekRangeCompact, type WeekBounds } from "@/lib/weekRange";
 import {
@@ -24,8 +24,7 @@ import {
   computeExecutionRemaining,
   toMoneyNum,
 } from "@/app/(admin)/admin/business-health/executionTracking";
-import { getOwnerSelfPayWeeklyPayout } from "@/src/lib/api/ownerSelfPay";
-import { getPeriodAllocations } from "@/src/lib/api/strategyAllocations";
+import { usePeriodPlan } from "@/app/(admin)/admin/_lib/usePeriodPlan";
 
 function PeriodPlanRailStat({
   label,
@@ -53,51 +52,41 @@ export function ShowsPeriodPlanRailCard({
 }: {
   periodBounds: WeekBounds;
 }) {
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const { loading, error, payout, allocations, reload } = usePeriodPlan(
+    periodBounds.startStr,
+  );
   const [ownerRemaining, setOwnerRemaining] = useState(0);
   const [taxRemaining, setTaxRemaining] = useState(0);
   const [reinvestRemaining, setReinvestRemaining] = useState(0);
   const [hasPeriodPlan, setHasPeriodPlan] = useState(false);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const [payout, allocations] = await Promise.all([
-        getOwnerSelfPayWeeklyPayout(periodBounds.startStr),
-        getPeriodAllocations(periodBounds.startStr),
-      ]);
-
-      const taxTarget = toMoneyNum(payout.taxReserve);
-      const reinvestTarget = toMoneyNum(payout.reinvestmentReserve);
-      const ownerTarget = toMoneyNum(payout.allowedPayoutForPeriod);
-      const taxRecorded = toMoneyNum(allocations.taxSetAside.recorded);
-      const reinvestRecorded = toMoneyNum(
-        allocations.reinvestmentSetAside.recorded,
-      );
-      const ownerRecorded = toMoneyNum(payout.ownerPaidThisPeriod);
-
-      setTaxRemaining(computeExecutionRemaining(taxTarget, taxRecorded));
-      setReinvestRemaining(
-        computeExecutionRemaining(reinvestTarget, reinvestRecorded),
-      );
-      setOwnerRemaining(computeExecutionRemaining(ownerTarget, ownerRecorded));
-      setHasPeriodPlan(payout.completedShowCount > 0);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-      setOwnerRemaining(0);
-      setTaxRemaining(0);
-      setReinvestRemaining(0);
-      setHasPeriodPlan(false);
-    } finally {
-      setLoading(false);
-    }
-  }, [periodBounds.startStr]);
-
   useEffect(() => {
-    void load();
-  }, [load]);
+    if (!payout || !allocations) {
+      if (!loading) {
+        setOwnerRemaining(0);
+        setTaxRemaining(0);
+        setReinvestRemaining(0);
+        setHasPeriodPlan(false);
+      }
+      return;
+    }
+
+    const taxTarget = toMoneyNum(payout.taxReserve);
+    const reinvestTarget = toMoneyNum(payout.reinvestmentReserve);
+    const ownerTarget = toMoneyNum(payout.allowedPayoutForPeriod);
+    const taxRecorded = toMoneyNum(allocations.taxSetAside.recorded);
+    const reinvestRecorded = toMoneyNum(
+      allocations.reinvestmentSetAside.recorded,
+    );
+    const ownerRecorded = toMoneyNum(payout.ownerPaidThisPeriod);
+
+    setTaxRemaining(computeExecutionRemaining(taxTarget, taxRecorded));
+    setReinvestRemaining(
+      computeExecutionRemaining(reinvestTarget, reinvestRecorded),
+    );
+    setOwnerRemaining(computeExecutionRemaining(ownerTarget, ownerRecorded));
+    setHasPeriodPlan(payout.completedShowCount > 0);
+  }, [payout, allocations, loading]);
 
   const showRemaining = useMemo(
     () =>
@@ -125,7 +114,7 @@ export function ShowsPeriodPlanRailCard({
           <WorkspaceInlineError
             title="Could not load period plan"
             message={error}
-            onRetry={() => void load()}
+            onRetry={() => void reload(true)}
           />
         ) : showRemaining ? (
           <>

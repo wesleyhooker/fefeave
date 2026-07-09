@@ -296,4 +296,47 @@ describe('Wholesalers API integration', () => {
       expect(found.pay_schedule).toBe('BIWEEKLY');
     });
   });
+
+  describe('GET /wholesalers/:id/summary', () => {
+    test('returns single-vendor balance summary', async () => {
+      const postRes = await app.inject({
+        method: 'POST',
+        url: `${prefix}/wholesalers`,
+        payload: { name: 'Summary Vendor' },
+      });
+      expect(postRes.statusCode).toBe(201);
+      const created = JSON.parse(postRes.payload);
+
+      const res = await app.inject({
+        method: 'GET',
+        url: `${prefix}/wholesalers/${created.id}/summary`,
+      });
+      expect(res.statusCode).toBe(200);
+      const body = JSON.parse(res.payload);
+      expect(body.wholesaler_id).toBe(created.id);
+      expect(body.name).toBe('Summary Vendor');
+      expect(body.balance_owed).toBeDefined();
+    });
+  });
+
+  describe('GET /wholesalers/:id/attachments', () => {
+    test('returns empty array when vendor has no attachments', async () => {
+      const postRes = await app.inject({
+        method: 'POST',
+        url: `${prefix}/wholesalers`,
+        payload: { name: 'Attachment Vendor' },
+      });
+      expect(postRes.statusCode).toBe(201);
+      const created = JSON.parse(postRes.payload);
+
+      const res = await app.inject({
+        method: 'GET',
+        url: `${prefix}/wholesalers/${created.id}/attachments`,
+      });
+      expect(res.statusCode).toBe(200);
+      const body = JSON.parse(res.payload);
+      expect(Array.isArray(body)).toBe(true);
+      expect(body.length).toBe(0);
+    });
+  });
 });

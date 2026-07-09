@@ -222,7 +222,7 @@ export async function sumPaymentsForWholesaler(
     .reduce((sum, row) => sum + (Number(row.amount) || 0), 0);
 }
 
-async function loadWholesalerAccounts(
+export async function loadWholesalerAccounts(
   db: QueryableDb,
   filters?: WholesalerObligationFilters
 ): Promise<WholesalerAccountRow[]> {
@@ -284,7 +284,7 @@ function aggregateForAccount(
   return { owed, paid, lastPaymentDate };
 }
 
-function mapAccountsToObligationTotals(
+export function mapAccountsToObligationTotals(
   accounts: WholesalerAccountRow[],
   obligations: ObligationEventRow[],
   payments: PaymentEventRow[]

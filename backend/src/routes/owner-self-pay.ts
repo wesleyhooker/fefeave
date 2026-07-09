@@ -29,6 +29,10 @@ const historyQuerySchema = z.object({
 
 const activityQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(500).optional(),
+  includeSourceContext: z
+    .union([z.boolean(), z.literal('true'), z.literal('false')])
+    .optional()
+    .transform((v) => v === true || v === 'true'),
 });
 
 const upsertOwnerSelfPaySchema = z.object({
@@ -189,7 +193,8 @@ export async function ownerSelfPayRoutes(
       if (!parsed.success) {
         throw new ValidationError('Invalid query', parsed.error.errors);
       }
-      const limit = parsed.data.limit ?? 150;
+      const limit = parsed.data.limit ?? 50;
+      const includeSourceContext = parsed.data.includeSourceContext ?? false;
       const ownerAccountId = await resolveOwnerAccountId();
       const pool = getPool();
 
@@ -227,23 +232,29 @@ export async function ownerSelfPayRoutes(
 
       const txRows = txResult.rows as OwnerSelfPayRow[];
 
-      const sourceContextMap = await loadOwnerPayoutSourceContextMap(
-        pool,
-        txRows.map((row) => ({
-          weekStartDate: toYyyyMmDd(row.week_start_date),
-          weekEndDate: toYyyyMmDd(row.week_end_date),
-        }))
-      );
+      const emptySourceContext = {
+        closedShowsCount: 0,
+        openShowsExcludedCount: 0,
+        closedProfitTotal: '0',
+        shows: [],
+      };
+
+      const sourceContextMap = includeSourceContext
+        ? await loadOwnerPayoutSourceContextMap(
+            pool,
+            txRows.map((row) => ({
+              weekStartDate: toYyyyMmDd(row.week_start_date),
+              weekEndDate: toYyyyMmDd(row.week_end_date),
+            }))
+          )
+        : null;
 
       const transactions: OwnerActivityTransactionDto[] = txRows.map((row) => {
         const weekStart = toYyyyMmDd(row.week_start_date);
         const weekEnd = toYyyyMmDd(row.week_end_date);
-        const sourceContext = sourceContextMap.get(`${weekStart}|${weekEnd}`) ?? {
-          closedShowsCount: 0,
-          openShowsExcludedCount: 0,
-          closedProfitTotal: '0',
-          shows: [],
-        };
+        const sourceContext = includeSourceContext
+          ? (sourceContextMap?.get(`${weekStart}|${weekEnd}`) ?? emptySourceContext)
+          : emptySourceContext;
 
         return {
           ...toOwnerSelfPayDto(row),

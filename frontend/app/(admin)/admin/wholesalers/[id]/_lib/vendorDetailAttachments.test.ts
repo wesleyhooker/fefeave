@@ -6,11 +6,12 @@ import {
   vendorDetailLedgerPaymentHref,
 } from '../../../_lib/vendorRoutes';
 
-test('vendor attachment rollup links focus payment and expense ledger rows', () => {
+test('vendor attachment rollup uses batch endpoint', () => {
   const source = readFileSync(
     new URL('./vendorDetailAttachments.ts', import.meta.url),
     'utf8',
   );
+  assert.match(source, /fetchWholesalerAttachmentsBatch/);
   assert.match(source, /vendorDetailLedgerPaymentHref/);
   assert.match(source, /vendorDetailLedgerExpenseHref/);
 });
