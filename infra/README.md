@@ -104,8 +104,12 @@ Run from **repo root**:
 | `make init`                              | Terraform init                                              |
 | `make plan-dev` / `make apply-dev`       | Plan/apply dev workspace                                    |
 | `make plan-prod` / `make apply-prod`     | Plan/apply prod workspace                                   |
+| `make destroy-prod`                      | Terraform destroy prod (needs local state)                  |
+| `make destroy-prod-cli`                  | Inventory/delete known prod resources without TF state      |
 | `make output-dev` / `make output-prod`   | Show outputs                                                |
 | `make gh-sync-dev` / `make gh-sync-prod` | Sync some outputs → GitHub environment variables (`gh` CLI) |
+
+Idle unused prod → zero AWS spend: [docs/deployment/pause-prod.md](../docs/deployment/pause-prod.md).
 
 Application development does **not** require `terraform apply` with the default tfvars.
 
