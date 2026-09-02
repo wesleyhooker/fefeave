@@ -211,6 +211,8 @@ First deploy may require a placeholder image or accepting failed tasks until ECR
 
 ## Cost drivers (low traffic, us-west-2, rough)
 
+> **Idle / unused prod:** to stop AWS spend while keeping the rebuild recipe, see **[pause-prod.md](pause-prod.md)** (`make destroy-prod` or CLI cleanup).
+
 | Resource            | Notes                                                    |
 | ------------------- | -------------------------------------------------------- |
 | **NAT Gateway**     | ~$32/mo + data processing (largest fixed cost)           |
