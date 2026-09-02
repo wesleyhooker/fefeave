@@ -27,7 +27,7 @@ DEV_POLL_ENV := WATCHPACK_POLLING=true CHOKIDAR_USEPOLLING=true WATCHPACK_POLLIN
 .PHONY: dev dev-up dev-down dev-status dev-api dev-api-cognito dev-ui dev-tmux dev-tmux-cognito dev-cognito dev-reset-frontend
 .PHONY: dev-db-up dev-db-down dev-db-reset dev-migrate dev-seed dev-seed-verify dev-reset dev-backfill-financial-events check-cognito-env
 .PHONY: dev-scenario dev-scenario-list dev-scenario-reset
-.PHONY: init ws-dev ws-prod plan-dev apply-dev plan-prod apply-prod output-dev output-prod gh-sync-dev gh-sync-prod deploy-dev deploy-prod dev-plan dev-apply ui-aws dev-backend-health dev-backend-wholesalers
+.PHONY: init ws-dev ws-prod plan-dev apply-dev plan-prod apply-prod destroy-prod destroy-prod-cli output-dev output-prod gh-sync-dev gh-sync-prod deploy-dev deploy-prod dev-plan dev-apply ui-aws dev-backend-health dev-backend-wholesalers
 
 # ------------------------------------------------------------------------------
 # Help
@@ -86,6 +86,7 @@ help:
 	@echo ""
 	@echo "  Outer-loop / AWS (low-cost hosting; use plan-dev/plan-prod to preview cost-related changes):"
 	@echo "    Local: build/run via make dev*; AWS prod/dev workspaces are S3/CloudFront-first unless you opt into ECS in tfvars."
+	@echo "    make destroy-prod / destroy-prod-cli  Tear down unused prod (see docs/deployment/pause-prod.md)"
 	@echo "    make dev-plan, dev-apply, ui-aws, dev-backend-health, dev-backend-wholesalers (backend health targets need AWS ECS if enabled)"
 	@echo "    init, plan-dev, apply-dev, output-dev, gh-sync-dev, deploy-prod (manual prod ECS deploy)"
 
@@ -196,6 +197,22 @@ plan-prod: ws-prod
 	$(TF) plan -var-file=$(PROD_VARS)
 apply-prod: ws-prod
 	$(TF) apply -var-file=$(PROD_VARS)
+
+# Tear down unused prod AWS (keep git recipe). Prefer when local terraform state exists.
+# See docs/deployment/pause-prod.md. For no-state cleanup: make destroy-prod-cli
+destroy-prod: ws-prod
+	@echo "Destroying Terraform-managed prod resources (recipe in git is kept)."
+	@echo "Also delete Cognito + Neon manually — see docs/deployment/pause-prod.md"
+	$(TF) destroy -var-file=$(PROD_VARS)
+
+# Dry-run by default. EXECUTE=1 INCLUDE_COGNITO=1 to delete.
+destroy-prod-cli:
+	@chmod +x scripts/prod/destroy-idle-prod.sh
+	@args=""; \
+	  if [ "$${EXECUTE:-0}" = "1" ]; then args="$$args --execute"; fi; \
+	  if [ "$${INCLUDE_COGNITO:-0}" = "1" ]; then args="$$args --include-cognito"; fi; \
+	  if [ "$${INCLUDE_ACM:-0}" = "1" ]; then args="$$args --include-acm"; fi; \
+	  ./scripts/prod/destroy-idle-prod.sh $$args
 
 # Show TF outputs (handy when wiring CI/CD)
 output-dev: ws-dev
