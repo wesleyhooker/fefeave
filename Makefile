@@ -200,9 +200,10 @@ apply-prod: ws-prod
 
 # Tear down unused prod AWS (keep git recipe). Prefer when local terraform state exists.
 # See docs/deployment/pause-prod.md. For no-state cleanup: make destroy-prod-cli
-destroy-prod: ws-prod
+destroy-prod: init ws-prod
 	@echo "Destroying Terraform-managed prod resources (recipe in git is kept)."
 	@echo "Also delete Cognito + Neon manually — see docs/deployment/pause-prod.md"
+	@echo "NOTE: Without an existing prod terraform.tfstate, this destroys nothing — use destroy-prod-cli."
 	$(TF) destroy -var-file=$(PROD_VARS)
 
 # Dry-run by default. EXECUTE=1 INCLUDE_COGNITO=1 to delete.
